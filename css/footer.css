@@ -1,0 +1,89 @@
+/* ============ 11 «Подвал» (эксперимент) ============
+   Продолжение тёмного FAQ: та же ночь #05070C, отделён тонкой линией по ширине сетки.
+   Основная строка (12 колонок): вордмарк хедера чуть крупнее и подпись (1–3) · разделы страницы (4–9) ·
+   «Купить» (10–12). Ниже служебная строка: © · факт о приложении · «Наверх».
+   Из референса Primo / Silverskin взяты только композиция и типографический ритм; кнопка — компонент
+   Dreamrec (.btn.btn--primary). Значения рабочие, в DESIGN.md не записаны. */
+
+.footer {
+  --line: var(--color-border-default);
+  --hdr-ink: var(--c-paper);                            /* вордмарк хедера берёт цвет отсюда */
+  background: var(--c-night);
+  color: var(--color-text-primary);
+}
+.footer__main {
+  align-items: start;                                   /* вордмарк, разделы и «Купить» — по одной верхней линии сетки */
+  row-gap: var(--space-32);
+  /* геометрия подвала — из работающего сайта (не из фрейма Figma), значения — шаги Spacing: 40 → 64 */
+  padding-top: clamp(var(--space-40), 4.444vw, var(--space-64));
+  padding-bottom: clamp(var(--space-40), 4.444vw, var(--space-64));
+  /* линия-разделитель с FAQ — по ширине сетки, без полей */
+  background: linear-gradient(var(--line), var(--line)) top / calc(100% - 2 * var(--grid-margin)) 1px no-repeat;
+}
+
+/* ---------- Вордмарк ---------- */
+.footer__brand { grid-column: 1 / span 3; display: grid; gap: 6px; justify-items: start; }
+/* вордмарк — компонент Logo, тот же размер, что в хедере (Mono/Wordmark, точка 9 px) */
+.footer__tag {
+  font: var(--type-label-regular); letter-spacing: var(--type-label-regular-ls);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+/* ---------- Разделы ---------- */
+.footer__nav { grid-column: 4 / span 6; }
+.footer__links { display: flex; flex-wrap: wrap; column-gap: clamp(var(--space-16), 1.667vw, var(--space-24)); row-gap: 0; list-style: none; margin: 0; padding: 0; }
+/* ссылки разделов — компонент Nav Link (css/components.css): Text/Link, link/default → link/hover,
+   подчёркивание прорастает слева, как у ссылок хедера */
+
+/* ---------- «Купить» ---------- */
+/* Компонент Button · Primary (css/components.css). Для подвала — прежнее локальное уменьшение
+   (сохранено как композиционное решение секции): отступ сверху 26 px вместо 32, ширина 200 px вместо 212. */
+.footer__buy { grid-column: 10 / -1; justify-self: end; }
+.footer__cta { min-width: 200px; min-height: 0; padding-top: 26px; cursor: pointer; }
+
+/* ---------- Служебная строка ---------- */
+.footer__bar {
+  font: var(--type-label-regular); letter-spacing: var(--type-label-regular-ls);
+  align-items: center;
+  padding-top: var(--space-8); padding-bottom: clamp(var(--space-16), 2.222vw, var(--space-32));
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+.footer__copy { grid-column: 1 / span 3; }
+.footer__note { grid-column: 4 / span 6; }
+.footer__top { grid-column: 10 / -1; justify-self: end; }   /* Link Mono · Plain (css/components.css) */
+
+/* фокус вордмарка (у ссылок и кнопок — контур компонентов) */
+.footer__wordmark:focus-visible { outline: 1px solid var(--color-focus-ring); outline-offset: 2px; border-radius: 2px; }
+
+/* ---------- Адаптив ---------- */
+/* уже 1280 px разделы не помещаются в одну строку — уходят во вторую строку под вордмарк и «Купить» */
+@media (max-width: 1279px) {
+  .footer__brand { grid-column: 1 / span 4; }
+  .footer__buy { grid-column: 5 / -1; }
+  .footer__nav { grid-column: 1 / -1; grid-row: 2; }
+  .footer__copy { grid-column: 1 / span 4; }
+  .footer__note { grid-column: 1 / -1; grid-row: 2; padding-bottom: 4px; }
+  .footer__top { grid-column: 5 / -1; grid-row: 1; }
+}
+@media (max-width: 599px) {
+  .footer__main { row-gap: var(--space-24); }
+  .footer__brand, .footer__buy, .footer__nav { grid-column: 1 / -1; }
+  .footer__buy { grid-row: 3; justify-self: stretch; }
+  .footer__cta { width: 100%; }
+  /* разделы — две колонки по 44 px высотой */
+  .footer__links { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+  /* служебная строка: подпись по ширине текста, «Наверх» — в остатке строки справа */
+  .footer__bar { grid-template-columns: max-content minmax(0, 1fr); }
+  .footer__copy { grid-column: 1; grid-row: 1; white-space: nowrap; }
+  .footer__top { grid-column: 2; grid-row: 1; }
+  .footer__note { grid-column: 1 / -1; grid-row: 2; }
+}
+/* ≤ 359 px подпись и «Наверх» в одну строку не помещаются: «Наверх» — отдельной строкой под служебной подписью */
+@media (max-width: 359px) {
+  .footer__bar { grid-template-columns: minmax(0, 1fr); }
+  .footer__top { grid-column: 1; grid-row: 3; justify-self: start; }
+}
+
+

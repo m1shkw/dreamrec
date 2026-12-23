@@ -1,0 +1,320 @@
+/* ============ Секция 05 «Как устроен патч» (эксперимент) ============
+   Основа — ролик из Blender pxa_anatomy_v01 (16:9, 360 кадров, 12 с), время ролика ведёт прокрутка (js/anatomy.js).
+   Сцена закрепляется на 4,95 экрана. Одна шкала прокрутки ведёт всё сразу:
+     раскрытие   окно растёт из горизонтальной линии по центру области под хедером одновременно вверх и вниз,
+                 патч начинает разделяться с первого пикселя окна;
+     разбор      камера проходит слои 01–04, слева номер, название и назначение слоя на светлой подложке;
+     закрытие    текст и подложка гаснут, окно сворачивается к той же линии, ролик в это время доигрывает
+                 последний участок; под окном уже стоит секция 06 и её элементы появляются по очереди.
+   Маска — clip-path на закреплённых слоях ролика и продолжения кадра (координаты экрана), а не на sticky-сцене:
+   кадр не двигается и не масштабируется, двигаются только края окна. Текстом управляет скрипт отдельно от маски.
+   Ролик на всю сцену без растушёвки: масштаб — наименьший, при котором он закрывает окно под хедером.
+   Поля, где ролика нет, закрывает продолжение кадра (canvas с текущим кадром, вытянутыми краями и размытием).
+   Уменьшение движения: без закрепления и ролика — разобранный вид и все четыре пояснения сразу.
+   Значения рабочие, в DESIGN.md не записаны. */
+
+.anatomy {
+  /* запасной тон подложки (фон рендера: сверху темнее, к низу светлее) — пока скрипт не снял цвет с кадра */
+  --lab-bg: linear-gradient(180deg, rgb(134 140 148) 0%, rgb(172 176 182) 50%, rgb(179 183 189) 100%);
+  --stage-h: max(100vh, 620px);
+  --pin: 495vh;                                       /* = U в скрипте: раскрытие 70, разбор и слои 365, гашение текста 15, закрытие 50 */
+  --gap: clamp(24px, 3.333vw, 48px);
+  --c-ink-70: rgb(5 7 12 / 0.7);
+  position: relative;
+  height: calc(var(--stage-h) + var(--pin));
+  background: var(--c-day);                           /* тон даёт подложка */
+  color: var(--color-text-primary);
+}
+@supports (height: 100svh) {
+  .anatomy { --stage-h: max(100svh, 620px); --pin: 495svh; }
+}
+
+/* Продолжение кадра на весь экран, под роликом и текстом. Видимую часть задаёт та же маска, что у ролика
+   (скрипт ставит clip-path, до раскрытия и после закрытия слой скрыт). Холст больше окна на 48 px с каждой
+   стороны, чтобы размытие не светлело у краёв экрана. */
+.anatomy__veil {
+  position: fixed; inset: -48px;
+  width: calc(100% + 96px); height: calc(100% + 96px);
+  z-index: 0;
+  background: var(--lab-bg);
+  filter: blur(30px);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Сцена заходит под конец секции 04 и под начало 06 (стыки — в js/anatomy.js и в конце файла);
+   интерактивных элементов в ней нет, поэтому курсор она не перехватывает */
+.anatomy:not(.is-reduced) .anatomy__stage { pointer-events: none; }
+.anatomy__stage {
+  position: sticky; top: 0;
+  z-index: 4;
+  height: var(--stage-h);
+  overflow: clip;
+  padding-top: calc(var(--size-header) + var(--gap));
+  padding-bottom: var(--gap);
+  align-content: start;
+}
+
+/* ---------- Ролик ----------
+   Слой закреплён на экране (position: fixed): кадр стоит на месте, а маска открывает и закрывает его от линии
+   по центру. Положение и размер кадра (--v-*) ставит скрипт, пропорции 16:9. */
+.anatomy__media {
+  position: fixed; inset: 0; z-index: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.anatomy__video,
+.anatomy__still img {
+  position: absolute;
+  left: 0; top: 0;
+  width: var(--v-w, 100%); height: var(--v-h, auto);
+  transform: translate3d(var(--v-x, 0px), var(--v-y, 0px), 0);
+  max-width: none;
+  background: transparent;                            /* до первого кадра — постер, без чёрного прямоугольника */
+}
+.anatomy__still { display: none; }
+
+/* Номера слоёв на кромках разобранного патча (точки из pxa_anatomy_v01_timing.md) */
+.anatomy__badge {
+  position: absolute; left: 0; top: 0;
+  display: grid; place-items: center;
+  width: 28px; height: 28px; margin: -14px 0 0 -14px;
+  border-radius: 50%;
+  background: rgb(243 244 245 / 0.9); color: var(--c-ink);
+  box-shadow: 0 0 0 1px rgb(5 7 12 / 0.12), 0 2px 8px rgb(5 7 12 / 0.12);
+  font: var(--type-button-regular); letter-spacing: var(--type-button-regular-ls);
+  font-size: 12px;
+  opacity: 0;
+}
+
+/* ---------- Текст поверх ролика ----------
+   Одна ось: заголовок, вводная фраза, номер, название и пояснение начинаются с левого края колонки 1.
+   Ширину колонки (--copy-w) скрипт подбирает так, чтобы строки кончались левее разобранного патча. */
+.anatomy__copy {
+  grid-column: 1 / span 4; grid-row: 1;
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column;
+  gap: var(--space-48);
+  min-width: 0;
+}
+/* вводная часть (пока патч разобран) кончается левее объекта; пояснения слоёв — на всю ширину колонок 1–4 */
+.anatomy__intro { max-width: var(--copy-w, none); }
+/* Светлая подложка под пояснением слоя на крупных планах: почти белая, скругление и отступы из UI-кита,
+   без тени, обводки и размытия. Подложка стоит на месте; ширина — колонка текста, высота — по текущему
+   пояснению (скрипт ставит --plate-h) и меняется плавно. Левый внутренний отступ вынесен наружу,
+   чтобы текст оставался на общей оси с заголовком. */
+.anatomy__layers {
+  position: relative;
+  --pad: var(--space-24);
+  margin: 0 0 0 calc(-1 * var(--pad));
+  padding: var(--pad);
+  box-sizing: border-box;
+  height: var(--plate-h, auto);
+  overflow: hidden;
+  align-content: start;
+  border-radius: var(--radius-md);
+  background: rgb(248 249 250 / calc(0.94 * var(--plate, 0)));
+  transition: background-color 360ms var(--ease-out), height 360ms var(--ease-out);
+}
+/* Десктоп: копия текста на всю высоту сцены; вводная часть под заголовком, пояснение слоя — внизу слева,
+   где на всех четырёх крупных планах спокойный светлый фон (тёмная зона чипа и мембрана — в центре и сверху) */
+@media (min-width: 1024px) and (min-aspect-ratio: 1/1) {
+  .anatomy:not(.is-reduced) .anatomy__stage { grid-template-rows: minmax(0, 1fr); }
+  .anatomy:not(.is-reduced) .anatomy__copy { height: 100%; }
+  .anatomy:not(.is-reduced) .anatomy__slot { flex: 1 1 auto; min-height: 0; }
+  .anatomy:not(.is-reduced) .anatomy__intro { align-self: start; }
+  .anatomy:not(.is-reduced) .anatomy__layers { align-self: end; }
+}
+@media (min-width: 1024px) and (max-width: 1279px), (min-width: 1024px) and (max-height: 760px) {
+  .anatomy__lead { font: var(--type-body); letter-spacing: var(--type-body-ls); }
+  .anatomy__index { margin-top: var(--space-16); }
+}
+@media (min-width: 1024px) and (max-height: 700px) and (min-aspect-ratio: 1/1) {
+  .anatomy:not(.is-reduced) .anatomy__copy { gap: var(--space-24); }
+  .anatomy:not(.is-reduced) .anatomy__index { display: none; }   /* низкие окна: номера 01–04 и так стоят на слоях в кадре */
+}
+.anatomy__area { grid-column: 1 / -1; grid-row: 1; height: 0; pointer-events: none; }
+.anatomy__title {
+  font: var(--type-h2); letter-spacing: var(--type-h2-ls);
+  margin: 0;
+  opacity: var(--o-title, 0);                        /* появляется вместе с вводной частью (js/anatomy.js) */
+}
+/* вводная часть и пояснения: появляются к концу раскрытия, гаснут вместе с подложкой до начала закрытия */
+.anatomy__slot { opacity: var(--o-slot, 0); }
+.anatomy.is-reduced .anatomy__slot { opacity: 1; }
+
+/* Слот: вводная часть и четыре пояснения в одной ячейке, виден один блок */
+.anatomy__slot { display: grid; max-width: 36ch; }
+/* текст всегда над подложкой и роликом (на узких экранах обёртка .anatomy__copy раскладывается через display: contents) */
+.anatomy__title, .anatomy__slot { position: relative; z-index: 1; }
+.anatomy__intro,
+.anatomy__layers { grid-area: 1 / 1; }
+.anatomy__layers { display: grid; list-style: none; }
+.anatomy__card { grid-area: 1 / 1; align-self: start; }   /* собственная высота — по ней подложка */
+.anatomy__intro,
+.anatomy__card {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 360ms var(--ease-out), transform 360ms var(--ease-out);
+}
+.anatomy__intro.is-current,
+.anatomy__card.is-current { opacity: 1; transform: none; }
+
+.anatomy__lead {
+  font: var(--type-lead); letter-spacing: var(--type-lead-ls);
+  margin: 0;
+  text-wrap: pretty;
+}
+/* Перечень слоёв: номер стоит в строке перед названием, без отдельной колонки */
+.anatomy__index {
+  list-style: none; margin: var(--space-24) 0 0; padding: 0;
+  font: var(--type-body); letter-spacing: var(--type-body-ls);
+}
+.anatomy__index li {
+  padding: var(--space-8) 0;
+  border-top: 1px solid rgb(5 7 12 / 0.14);
+  opacity: var(--o, 0);
+}
+.anatomy__index span {
+  font: var(--type-button-regular); letter-spacing: var(--type-button-regular-ls);
+  margin-right: var(--space-12);
+  color: var(--c-ink-70);
+}
+
+/* Пояснение слоя: номер над названием, затем текст — одна группа на одной оси */
+.anatomy__num {                                       /* номер над названием: Title 24 px, «/ 04» приглушён */
+  font: var(--type-title); letter-spacing: var(--type-title-ls);
+  font-variant-numeric: tabular-nums;
+  margin: 0 0 var(--space-8);
+}
+.anatomy__num span { color: var(--c-ink-55, rgb(5 7 12 / 0.55)); }
+.anatomy__name {
+  font: var(--type-h3); letter-spacing: var(--type-h3-ls);
+  margin: 0 0 var(--space-16);
+  text-wrap: balance;
+}
+.anatomy__text {
+  font: var(--type-body); letter-spacing: var(--type-body-ls);
+  margin: 0;
+  text-wrap: pretty;
+}
+
+/* ---------- Узкие и портретные экраны: заголовок, ролик на всю ширину, слот под ним ---------- */
+@media (max-width: 1023px), (max-aspect-ratio: 1/1) {
+  .anatomy { --gap: clamp(16px, 3.6vw, 28px); --stage-h: max(100vh, 560px); }
+  @supports (height: 100svh) { .anatomy { --stage-h: max(100svh, 560px); } }
+  .anatomy__stage {
+    display: flex; flex-direction: column;
+    gap: var(--gap);
+    padding-top: calc(var(--size-header) + 24px);
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+  .anatomy__copy { display: contents; }
+  .anatomy__title { order: 1; }
+  .anatomy__area {
+    order: 2; flex: 1 1 0; min-height: 180px; height: auto;
+    margin-inline: calc(-1 * max(var(--grid-margin), env(safe-area-inset-left)));
+  }
+  .anatomy__slot { order: 3; max-width: 52ch; }
+  .anatomy__layers { --pad: var(--space-16); margin-left: calc(-1 * min(var(--pad), var(--grid-margin) - 4px)); }
+  .anatomy__lead { font: var(--type-body); letter-spacing: var(--type-body-ls); }
+  .anatomy__index { margin-top: var(--space-16); font: var(--type-small); letter-spacing: var(--type-small-ls); }
+  .anatomy__index li { padding: 6px 0; }
+  .anatomy__num { font-size: 20px; margin-bottom: var(--space-4); }
+  .anatomy__name { margin-bottom: var(--space-8); }
+  .anatomy__text { font: var(--type-small); letter-spacing: var(--type-small-ls); }
+}
+@media (max-width: 359px), (max-height: 620px) and (max-width: 1023px) {
+  .anatomy__lead { display: none; }                   /* на очень маленьких экранах: перечень слоёв без вводной фразы */
+  .anatomy__index { margin-top: 0; }
+}
+
+/* ---------- Уменьшение движения: статичный разбор, все четыре пояснения сразу ---------- */
+.anatomy.is-reduced { height: auto; }
+.anatomy.is-reduced .anatomy__veil { display: none; }
+.anatomy.is-reduced .anatomy__stage {
+  position: relative; height: auto; overflow: visible;
+  display: grid; align-content: start;
+  grid-template-rows: auto 1fr auto;
+  row-gap: var(--space-48);
+  padding-top: calc(var(--size-header) + var(--gap));
+  padding-bottom: calc(var(--gap) * 2);
+  background: var(--lab-bg);
+}
+.anatomy.is-reduced .anatomy__copy,
+.anatomy.is-reduced .anatomy__slot { display: contents; }
+.anatomy.is-reduced .anatomy__title { grid-column: 1 / span 4; grid-row: 1; opacity: 1; }
+.anatomy.is-reduced .anatomy__intro { grid-column: 1 / span 4; grid-row: 2; align-self: start; margin-top: calc(var(--space-24) - var(--space-48)); opacity: 1; transform: none; transition: none; max-width: 36ch; }
+.anatomy.is-reduced .anatomy__index { display: none; }            /* названия есть в пояснениях ниже */
+.anatomy.is-reduced .anatomy__media {
+  visibility: visible;
+  position: relative; inset: auto; z-index: auto; width: auto; height: auto;
+  grid-column: 5 / span 8; grid-row: 1 / 3;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  opacity: 1;
+}
+.anatomy.is-reduced .anatomy__copy { max-width: none; }
+.anatomy.is-reduced .anatomy__layers { padding: 0; margin: 0; background: none; height: auto; overflow: visible; }
+.anatomy.is-reduced .anatomy__video { display: none; }
+.anatomy.is-reduced .anatomy__still { display: block; }
+.anatomy.is-reduced .anatomy__badge { opacity: 1; }
+.anatomy.is-reduced .anatomy__layers {
+  grid-column: 1 / -1; grid-row: 3;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: var(--grid-gutter); row-gap: var(--space-32);
+}
+.anatomy.is-reduced .anatomy__card {
+  grid-area: auto; opacity: 1; transform: none; transition: none;
+  border-top: 1px solid rgb(5 7 12 / 0.14); padding-top: var(--space-16);
+}
+.anatomy.is-reduced .anatomy__name { font-size: clamp(22px, 1.8vw, 28px); }
+.anatomy.is-reduced .anatomy__area { display: none; }
+@media (max-width: 1023px), (max-aspect-ratio: 1/1) {
+  .anatomy.is-reduced .anatomy__stage { display: flex; flex-direction: column; gap: var(--space-24); }
+  .anatomy.is-reduced .anatomy__title { order: 1; }
+  .anatomy.is-reduced .anatomy__intro { order: 2; margin-top: 0; }
+  .anatomy.is-reduced .anatomy__lead { display: block; }
+  .anatomy.is-reduced .anatomy__media { order: 3; margin-inline: calc(-1 * max(var(--grid-margin), env(safe-area-inset-left))); border-radius: 0; }
+  .anatomy.is-reduced .anatomy__layers { order: 4; display: flex; flex-direction: column; gap: var(--space-24); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .anatomy__intro, .anatomy__card { transition: opacity 200ms ease; transform: none; }
+}
+
+/* ---------- Стык с секцией 06 ----------
+   Откуда был пустой экран. Высота секции 05 = сцена (экран) + путь закрепления. Закрепление кончалось вместе
+   с закрытием окна, а потом sticky-сцена высотой в экран уезжала вверх уже пустой, и только под ней поднималась 06.
+   Теперь следующая секция заходит под этот последний экран сцены (отрицательный отступ = высота сцены 05),
+   а на десктопе, где 06 закреплена, ещё и на длину закрытия (0,5 экрана = 50 из 495 единиц --pin):
+   её верх приходит к верху экрана в момент, когда окно начинает сворачиваться, и 06 стоит на месте,
+   пока на её месте схлопывается кадр. Сцена 05 лежит выше (z-index 4), поэтому до закрытия 06 не видна.
+   Без закрепления (узкие экраны) 06 приходит к верху экрана к концу закрытия и во время него поднимается снизу.
+   С уменьшением движения 05 не закрепляется — стыка нет.
+   Здесь же — когда появляются элементы следующей секции (js/seq-reveal.js, положение её верха в долях экрана)
+   и сколько закреплённая 06 стоит до начала своей ленты (--enter-hold, в экранах, читает js/library.js). */
+@media (prefers-reduced-motion: no-preference) {
+  .anatomy + section {
+    --handoff: max(100vh, 560px);
+    margin-top: calc(-1 * var(--handoff));
+    /* узкие экраны: 06 поднимается снизу во время закрытия чистой светлой поверхностью, элементы появляются,
+       когда окно 05 закрылось и верх 06 у верха экрана; при обратной прокрутке уходят до раскрытия окна */
+    --seq-from: 0.02; --seq-to: -0.32;
+  }
+  @supports (height: 100svh) {
+    .anatomy + section { --handoff: max(100svh, 560px); }
+  }
+  @media (min-width: 1024px) and (min-aspect-ratio: 1/1) {
+    .anatomy + section {
+      --handoff: calc(max(100vh, 620px) + 50vh);
+      /* Порядок (22.12.2026, ночь): закрытие окна 05, пока верх 06 проходит 0 … −0,5 экрана; −0,5 … −0,6 — чистая
+         светлая поверхность; −0,6 … −0,88 — элементы 06 по очереди; −0,9 … −1 — у выхода вверх лента возвращается
+         к первой карточке (js/library.js). Обратная прокрутка проходит те же этапы в обратном порядке. */
+      --seq-from: -0.6; --seq-to: -0.88;
+      --seq-scrub: 1;                                 /* 06 закреплена: при обратной прокрутке элементы уходят по прогрессу */
+      --enter-hold: 1;                                /* 06 стоит на время закрытия 05, появления и возврата ленты */
+    }
+    @supports (height: 100svh) { .anatomy + section { --handoff: calc(max(100svh, 620px) + 50svh); } }
+  }
+}

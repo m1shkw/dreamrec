@@ -1,0 +1,272 @@
+/* ============ Секции 06–07 «Зачем записывать сны» (эксперимент) ============
+   Одна сцена: сверху крупный заголовок и короткий текст; ниже слева подзаголовок (колонки 1–3),
+   лента из четырёх ситуаций по Job Stories — во всю ширину окна, без маски. Промежуток между карточками — отступ сетки,
+   ширины карточек — ровно 4 колонки (активная) и 3 колонки (остальные), поэтому края стоят на линиях сетки.
+   Колонка считается от ширины секции (100cqw, без полосы прокрутки), а не от 100vw.
+   Карточка — ситуация, а не запись: номер, кадр, ситуация (заголовок) и что даёт запись (текст). Не кнопка, плеер не открывает.
+   Десктоп (широкий альбомный экран, без уменьшения движения): раскладка .is-pinned; «фокус» ленты задаёт карусель
+   (js/library.js), от него — сдвиг, ширина карточек и видимость текста. Сцена закреплена только на время стыка с 05
+   (--pin = --enter-hold экрана), дополнительной прокрутки для историй нет.
+   В начале активна карточка 1 в колонках 5–8, в конце — карточка 4 в колонках 9–12, на одной линии с полосой прогресса.
+   Подзаголовок гаснет, когда первая карточка подходит к нему (--sub-o), и возвращается при обратной прокрутке.
+   С уменьшением движения: карточки одной ширины, текст виден весь, лента листается сама.
+   Узкие экраны: лента листается сама: свайп, колесо по горизонтали, клавиатура; привязка к карточкам.
+   Кнопки карусели — в строке прогресса под вводным текстом, справа (.library__controls).
+   Значения рабочие, в DESIGN.md не записаны. */
+
+.library {
+  --stage-h: max(100vh, 620px);
+  --gap: clamp(24px, 3.333vw, 48px);
+  --edge: 8px;                                          /* запас под кольцо фокуса */
+  --meta-h: 29px;                                       /* строка с номером ситуации и линией */
+  container-type: inline-size;                          /* 100cqw = ширина секции без полосы прокрутки */
+  position: relative;
+  background: var(--c-day);
+  color: var(--color-text-primary);
+}
+@supports (height: 100svh) { .library { --stage-h: max(100svh, 620px); } }
+
+/* Размеры ленты — от реальной ширины сетки (контейнер — .library) */
+.library__stage {
+  --col: calc((100cqw - 2 * var(--grid-margin) - 11 * var(--grid-gutter)) / 12);
+  --rail-gap: var(--grid-gutter);
+  --card-w: calc(4 * var(--col) + 3 * var(--grid-gutter));        /* ровно 4 колонки */
+  --card-s: calc(3 * var(--col) + 2 * var(--grid-gutter));        /* ровно 3 колонки — ширина заголовка карточки */
+  --lead-in: calc(4 * (var(--col) + var(--grid-gutter)));         /* лента начинается с колонки 5 */
+}
+
+.library__stage {
+  padding-top: calc(var(--size-header) + var(--gap));
+  padding-bottom: var(--gap);
+  grid-template-rows: auto auto;
+  row-gap: clamp(40px, 5vw, 72px);
+  align-content: start;
+}
+/* Закреплённая сцена: высота секции = экран + путь ленты */
+.library.is-pinned { height: calc(var(--stage-h) + var(--pin, 0px)); }   /* --pin — длина прокрутки сцены */
+.library.is-pinned .library__stage {
+  position: sticky; top: 0;
+  height: var(--stage-h);
+  overflow: clip;
+  grid-template-rows: auto auto;
+  align-content: center;                               /* свободная высота — поровну сверху и снизу */
+}
+
+/* ---------- Заголовок и текст ---------- */
+.library__title {
+  font: var(--type-h1); letter-spacing: var(--type-h1-ls);
+  grid-column: 1 / span 7; grid-row: 1;
+  text-wrap: balance;
+}
+.library__aside {
+  grid-column: 9 / span 4; grid-row: 1;
+  align-self: end;
+  display: grid; row-gap: 20px;
+}
+.library__lead { font: var(--type-body); letter-spacing: var(--type-body-ls); max-width: 36ch; }
+.library__progress {
+  /* строка управления: линия от колонки 9 (на одной линии с текстом и записью 4 в конце) занимает всё
+     свободное место, справа — три кнопки карусели, правый край группы на правой границе сетки.
+     Линия и кнопки — по одной горизонтальной оси. Строка по высоте — 12 px, как у прежнего счётчика; кнопки (36 px) выступают
+     поровну вверх и вниз (отрицательные поля), поэтому композиция шапки почти не изменилась. */
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: center;
+}
+.library__bar { position: relative; height: 1px; background: rgb(5 7 12 / 0.16); }
+.library__bar > span {
+  position: absolute; inset: 0;
+  background: var(--c-ink);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--k, 0));
+}
+
+/* ---------- Подзаголовок 07 ---------- */
+.library__subtitle {
+  font: var(--type-h3); letter-spacing: var(--type-h3-ls);
+  grid-column: 1 / span 3; grid-row: 2;
+  align-self: start;
+  /* верх строки — на уровне верха превью */
+  padding-top: calc(var(--meta-h) + var(--edge) + 12px);   /* 12 — отступ превью под строкой */
+  text-wrap: balance;
+  position: relative; z-index: 1;
+  pointer-events: none;
+  opacity: var(--sub-o, 1);
+}
+
+/* ---------- Лента ---------- */
+.library__viewport {
+  grid-column: 1 / -1; grid-row: 2;
+  align-self: start;
+  /* во всю ширину окна: записи проходят через левую часть сетки и уходят за край экрана */
+  margin-left: calc(-1 * max(var(--grid-margin), env(safe-area-inset-left)));
+  margin-right: calc(-1 * max(var(--grid-margin), env(safe-area-inset-right)));
+  min-width: 0;
+}
+.library__rail {
+  list-style: none; margin: 0;
+  display: flex; align-items: flex-start;
+  gap: var(--rail-gap);
+  padding: var(--edge) max(var(--grid-margin), env(safe-area-inset-right)) var(--edge)
+           calc(max(var(--grid-margin), env(safe-area-inset-left)) + var(--lead-in));
+  width: max-content;
+  will-change: transform;
+}
+.library.is-pinned .library__rail { transform: translate3d(calc(-1 * var(--x, 0px)), 0, 0); }
+
+/* Карусель v3 (23.12.2026), десктоп: окно ленты — нативная горизонтальная прокрутка (трекпад, инерция, привязка
+   к историям делает браузер). .library__track длиннее окна на --span (шаг ленты × 3), .library__sticky держит
+   ленту на месте, а её сдвиг (--x) и размеры карточек js/library.js считает из scrollLeft — один источник состояния.
+   Вертикальная прокрутка проходит к странице: у окна нет вертикальной прокрутки. */
+.library.is-pinned .library__viewport {
+  overflow-x: auto; overflow-y: hidden;
+  overscroll-behavior-x: contain;                      /* жест не уходит в «назад» браузера */
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.library.is-pinned .library__viewport::-webkit-scrollbar { display: none; }
+.library.is-pinned .library__track { position: relative; width: calc(100cqw + var(--span, 0px)); }
+.library.is-pinned .library__sticky { position: sticky; left: 0; width: 100cqw; overflow-x: clip; }
+.library__snap { position: absolute; top: 0; width: 1px; height: 1px; scroll-snap-align: start; pointer-events: none; }
+
+/* Самостоятельная лента (узкие экраны, уменьшение движения): прокручивается сама */
+.library:not(.is-pinned) .library__viewport {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: calc(max(var(--grid-margin), env(safe-area-inset-left)) + var(--lead-in)) var(--grid-margin);
+  scrollbar-width: none;
+}
+.library:not(.is-pinned) .library__viewport::-webkit-scrollbar { display: none; }
+.library:not(.is-pinned) .library__rail > li { scroll-snap-align: start; }
+
+/* ---------- Карточка ситуации ---------- */
+.record { width: var(--card-w); flex: none; }
+.record__body {
+  display: grid;
+  width: 100%;
+  margin: 0;
+}
+.record__meta {
+  font: var(--type-meta); letter-spacing: var(--type-meta-ls);
+  display: flex; justify-content: space-between; gap: 12px;
+  height: var(--meta-h); align-items: start;
+  border-bottom: 1px solid var(--color-border-default);
+  font-variant-numeric: tabular-nums;
+}
+.record__media {
+  position: relative; display: block;
+  margin-top: 12px;
+  aspect-ratio: 4 / 3;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #c8cacd;
+}
+.record__media picture, .record__media img, .record__media video {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+}
+/* Два кадра ситуации (до и после): лежат друг на друге в одном окне 4:3 с одинаковым object-fit, поэтому
+   при смене нет сдвига, зума или изменения пропорций. Прозрачность второго кадра --b задаёт js/library.js
+   из того же прогресса, что рост карточки и сдвиг ленты (без своего таймера и CSS-перехода);
+   первый кадр всё время под ним (настоящий crossfade без провала). Фильтров нет: все эффекты уже в файлах. */
+.record__frame { position: absolute; inset: 0; }
+.record__frame--b { opacity: var(--b, 0); }
+/* заглушка будущего кадра: тонкая штриховка и короткая подпись, что здесь будет (полное описание — data-frame-brief) */
+.record__media.is-placeholder {
+  background:
+    repeating-linear-gradient(135deg, rgb(5 7 12 / 0.045) 0 1px, transparent 1px 14px),
+    #c8cacd;
+}
+.record__ph {
+  font: var(--type-label); letter-spacing: var(--type-label-ls);
+  position: absolute; left: 14px; right: 14px; bottom: 12px;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+.record__title {
+  font: var(--type-lead); letter-spacing: var(--type-lead-ls);
+  margin: 16px 0 0;
+  width: min(100%, var(--card-s));                     /* перенос строк не зависит от ширины активной карточки */
+  text-wrap: balance;
+}
+.record__text {
+  font: var(--type-body); letter-spacing: var(--type-body-ls);
+  margin: 8px 0 0;
+  color: var(--color-text-secondary);
+  max-width: 38ch;
+}
+/* Закреплённая лента: ширину карточки (4 ↔ 3 колонки) и активность --a (0…1) задаёт js/library.js.
+   Кадр сохраняет 4:3 и не обрезается — он просто становится больше или меньше.
+   Карточки выровнены по низу: подписи стоят на одной линии, кадр растёт вверх.
+   Высоты заголовка и текста — по самому длинному (--title-h, --text-h мерит скрипт), чтобы низ кадра не прыгал. */
+.library.is-pinned .library__rail { align-items: flex-end; }
+.library.is-pinned .record__body { grid-template-columns: minmax(0, 1fr); }
+.library.is-pinned .record { will-change: width; }
+/* невысокие окна: кадр ниже 4:3 ровно настолько, чтобы сцена поместилась (--mk задаёт скрипт, обычно 1) */
+.library.is-pinned .record__media { aspect-ratio: 4 / calc(3 * var(--mk, 1)); }
+.library.is-pinned .record__title {
+  height: var(--title-h, auto);
+  opacity: calc(0.45 + 0.55 * var(--a, 1));
+}
+.library.is-pinned .record__text {
+  height: var(--text-h, auto);
+  opacity: var(--a-text, 1);
+  width: min(38ch, var(--card-w)); max-width: none;   /* перенос строк — как у активной карточки, не зависит от текущей ширины */
+}
+
+/* Невысокие десктопные окна: сцена не выше экрана — меньше отступы, текст карточки мельче */
+@media (min-width: 1024px) and (min-aspect-ratio: 1/1) and (max-height: 820px) {
+  .library__stage { row-gap: clamp(24px, 3vw, 40px); }
+  .library.is-pinned .library__stage { padding-top: calc(var(--size-header) + 16px); padding-bottom: 16px; }
+  .record__title { margin-top: 12px; }
+  .record__text { font: var(--type-small); letter-spacing: var(--type-small-ls); margin-top: 6px; }
+}
+
+/* ---------- Узкие и портретные экраны: всё стопкой, лента во всю ширину, свайп ---------- */
+@media (max-width: 1023px), (max-aspect-ratio: 1/1) {
+  .library__stage { --card-w: min(78vw, 420px); --card-s: var(--card-w); --rail-gap: 16px; }
+  .library__title { grid-column: 1 / -1; }
+  .library__aside { grid-column: 1 / -1; grid-row: 2; }
+  .library__subtitle {
+    grid-column: 1 / -1; grid-row: 3;
+    padding-top: 0;
+    max-width: 16em;
+    opacity: 1;
+  }
+  .library__viewport {
+    grid-column: 1 / -1; grid-row: 4;
+    margin-top: calc(-1 * clamp(8px, 2vw, 16px));
+    margin-left: calc(-1 * max(var(--grid-margin), env(safe-area-inset-left)));
+  }
+  .library__rail { padding-left: max(var(--grid-margin), env(safe-area-inset-left)); }
+  .library:not(.is-pinned) .library__viewport { scroll-padding-inline: max(var(--grid-margin), env(safe-area-inset-left)); }
+  .library__stage { grid-template-rows: auto auto auto auto; row-gap: clamp(24px, 5vw, 40px); }
+}
+@media (max-width: 599px) {
+  .library__stage { --card-w: 80vw; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .library:not(.is-pinned) .library__viewport { scroll-behavior: auto; }
+}
+
+/* Появление при входе из секции 05: у подзаголовка своя прозрачность по прокрутке (--sub-o, без задержки),
+   поэтому появление идёт через filter: opacity() — они перемножаются, и плавный переход не тормозит --sub-o */
+.library.is-seq .library__subtitle[data-seq] { opacity: var(--sub-o, 1); filter: opacity(0); transition: filter 460ms cubic-bezier(0.4, 0, 1, 1), translate 460ms cubic-bezier(0.4, 0, 1, 1); }
+.library.is-seq .library__subtitle[data-seq][data-seq-in] { opacity: var(--sub-o, 1); filter: opacity(1);
+  transition: filter 700ms cubic-bezier(0.33, 1, 0.68, 1) var(--seq-delay, 0ms), translate 900ms var(--seq-ease) var(--seq-delay, 0ms); }
+
+/* ---------- Управление каруселью (22.12.2026; ночью перенесено в строку прогресса) ----------
+   В строке прогресса справа: пауза / продолжение и пара стрелок. Кнопки — .media-btn из 02 (круг 36 px,
+   поле нажатия 44 px, заливка без обводки, иконка 1,2 px). Место не зависит от активной истории.
+   Неактивная стрелка — бледнее и не нажимается. */
+.library__controls {
+  display: flex; align-items: center; gap: 16px;
+  margin-block: -12px;                                    /* 36 px кнопки в строке высотой 12 px — как у прежнего счётчика */
+}
+.library__arrows { display: flex; gap: 8px; }
+.library__ico-prev { transform: rotate(180deg); }
+.library__controls .media-btn:disabled { opacity: 0.32; cursor: default; }
+.library__controls .media-btn:disabled:active { transform: none; }
+@media (hover: hover) { .library__controls .media-btn:disabled:hover { background: var(--color-action-secondary-bg-hover); } }
+
+/* Неактивная видимая карточка — переключатель: клик делает её активной (js/library.js, карусель v2) */
+.library .record:not(.is-active) .record__body { cursor: pointer; }

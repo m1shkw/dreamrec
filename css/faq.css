@@ -1,0 +1,129 @@
+/* ============ 10 «Часто задаваемые вопросы» (эксперимент) ============
+   Продолжение тёмной сцены покупки: тот же фон — ночь #05070C, которой заканчивается секция 09,
+   без подложки, скруглений и границы между секциями. Текст светлый, линии — бумага с прозрачностью.
+   Слева заголовок (колонки 1–4), справа аккордеон (колонки 6–12): широкие строки с тонкими линиями,
+   номер вопроса моноширинным, справа знак «+», который в открытом вопросе становится «−».
+   Раскрытие — высота через grid-template-rows 0fr → 1fr (без замеров в JS), ответ проявляется.
+   Открыт не больше одного вопроса (js/faq.js); при переключении нажатый вопрос остаётся на месте на экране.
+   Значения рабочие, в DESIGN.md не записаны. */
+
+.faq {
+  --rule: var(--color-border-default);
+  background: var(--c-night);                          /* тот же тон, что низ секции 09 */
+  color: var(--color-text-primary);
+  overflow-anchor: none;                               /* положение при переключении держит js/faq.js */
+}
+.faq__inner {
+  align-items: start;
+  padding-top: clamp(80px, 8.889vw, 128px);
+  padding-bottom: clamp(112px, 11.111vw, 160px);      /* запас до будущего подвала */
+}
+
+.faq__title {
+  font: var(--type-h2); letter-spacing: var(--type-h2-ls);
+  grid-column: 1 / span 4;
+  text-wrap: balance;
+  max-width: 8em;
+}
+
+.faq__list { grid-column: 6 / -1; border-top: 1px solid var(--rule); }
+.faq__item { border-bottom: 1px solid var(--rule); }
+.faq__q { margin: 0; font: inherit; }
+
+/* Строка вопроса — вся кнопка: номер · текст · знак */
+.faq__toggle {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) 32px; column-gap: 16px; align-items: center;
+  width: 100%;
+  min-height: 72px;
+  padding: 20px 0;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.faq__num {
+  font: var(--type-label); letter-spacing: var(--type-label-ls); line-height: 1;
+  text-transform: uppercase; 
+  align-self: start; padding-top: 0.45em;
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--t-hover) var(--ease-out);
+}
+.faq__text {
+  font: var(--type-title); letter-spacing: var(--type-title-ls);
+  transition: color var(--t-hover) var(--ease-out);
+}
+
+/* Знак раскрытия: «+» из двух линий; в открытом вопросе вертикальная линия складывается — «−» */
+.faq__icon {
+  position: relative; justify-self: end;
+  width: 32px; height: 32px;
+  border: 1px solid var(--rule); border-radius: 50%;
+  transition: background-color var(--t-hover) var(--ease-out), border-color var(--t-hover) var(--ease-out),
+              transform 320ms var(--ease-out);
+}
+.faq__icon::before, .faq__icon::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 12px; height: 1.5px; margin: -0.75px 0 0 -6px;
+  background: currentColor; border-radius: 1px;
+  transition: transform 320ms var(--ease-out);
+}
+.faq__icon::after { transform: rotate(90deg); }
+.faq__toggle[aria-expanded="true"] .faq__icon::after { transform: rotate(90deg) scaleX(0); }
+.faq__toggle[aria-expanded="true"] .faq__icon { background: var(--c-paper); border-color: var(--c-paper); color: var(--c-night); }
+.faq__toggle[aria-expanded="true"] .faq__num { color: var(--color-text-primary); }
+
+@media (hover: hover) {
+  .faq__toggle:hover .faq__icon { border-color: rgb(242 238 230 / 0.55); }
+  .faq__toggle[aria-expanded="true"]:hover .faq__icon { border-color: var(--c-paper); }
+  .faq__toggle:hover .faq__num { color: var(--color-text-primary); }
+}
+/* отклик на нажатие — сразу, на pointer-down */
+.faq__toggle:active .faq__icon { transform: scale(0.9); transition-duration: var(--t-press); }
+.faq__toggle:focus-visible { outline: 2px solid var(--c-paper); outline-offset: 4px; border-radius: 4px; }
+
+/* Ответ */
+.faq__panel {
+  display: grid; grid-template-rows: 1fr;              /* без JS — все ответы открыты */
+}
+.faq__clip { min-height: 0; overflow: hidden; }
+.faq__a {
+  font: var(--type-body); letter-spacing: var(--type-body-ls);
+  max-width: 36em;
+  margin: 0;
+  padding: 0 48px 28px 56px;                           /* под текстом вопроса: 40 (номер) + 16 (промежуток) */
+  color: var(--color-text-secondary);
+}
+/* С JS: закрыто по умолчанию; раскрытие высоты и проявление текста */
+.faq.is-ready .faq__panel {
+  grid-template-rows: 0fr;
+  visibility: hidden;                                  /* закрытый ответ скрыт и от экранного диктора, и от Tab */
+  transition: grid-template-rows 420ms var(--ease-out), visibility 0s linear 420ms;
+}
+.faq.is-ready .faq__a { opacity: 0; transform: translateY(-4px); transition: opacity 200ms var(--ease-out), transform 320ms var(--ease-out); }
+.faq.is-ready .faq__panel.is-open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows 420ms var(--ease-out), visibility 0s linear 0s;
+}
+.faq.is-ready .faq__panel.is-open .faq__a { opacity: 1; transform: none; transition: opacity 320ms var(--ease-out) 80ms, transform 420ms var(--ease-out); }
+
+/* ---------- Адаптив ---------- */
+@media (max-width: 1023px) {
+  .faq__title { grid-column: 1 / -1; max-width: none; margin-bottom: clamp(32px, 6vw, 48px); }
+  .faq__list { grid-column: 1 / -1; }
+}
+@media (max-width: 599px) {
+  .faq__toggle { grid-template-columns: 28px minmax(0, 1fr) 32px; column-gap: 12px; min-height: 64px; padding: 18px 0; }
+  .faq__a { padding: 0 0 24px 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faq.is-ready .faq__panel, .faq.is-ready .faq__panel.is-open,
+  .faq.is-ready .faq__a, .faq.is-ready .faq__panel.is-open .faq__a,
+  .faq__icon, .faq__icon::before, .faq__icon::after { transition: none; }
+  .faq.is-ready .faq__a { transform: none; }
+}
+
+/* Появление по прокрутке (js/seq-reveal.js): заголовок, затем вопросы короткой волной сверху вниз.
+   Задержка между вопросами мала, нижние раскрываются ещё за краем экрана, пустых пауз нет. */
+.faq__inner { --seq-from: 0.86; --seq-to: -0.3; --seq-dur: 0.42; }

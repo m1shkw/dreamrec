@@ -1,0 +1,264 @@
+/* ============================================================
+   Dreamrec · дизайн-токены
+   Источник: UI-кит Figma «Dreamrec · UI Kit» (файл 4BWjnWxnKhrZUiR3eVZSTX, страница 678:303),
+   коллекции переменных primitives → semantic (Light / Dark) → spacing · radius · component sizes,
+   текстовые стили Non Bureau и JetBrains Mono.
+   Слои:
+     1. primitives  — исходные значения, без роли. Напрямую в компонентах не используются.
+     2. semantic    — роли (фон, текст, линии, действия, статусы). Ссылаются на primitives.
+                      Тема переключается атрибутом data-theme="light|dark" (или data-header-theme
+                      у секций): внутри меняются только семантические значения.
+     3. spacing / radius / size / type / motion — системные размеры.
+   Уникальная геометрия композиций и анимаций остаётся в файлах секций.
+   ============================================================ */
+
+:root {
+  /* ---------- 1. Primitives (Figma: primitives) ---------- */
+  --color-neutral-0: #ffffff;               /* neutral/0 */
+  --color-neutral-50: #f3f4f5;              /* neutral/50 · day */
+  --color-neutral-300: #c8cacd;             /* neutral/300 · заглушки медиа */
+  --color-neutral-900: #1a1d24;             /* neutral/900 */
+  --color-neutral-950: #05070c;             /* neutral/950 · night */
+  --color-warm-50: #f2eee6;                 /* warm/50 · paper */
+  --color-red-500: #ff3b30;                 /* red/500 · REC */
+  --color-clear: rgb(255 255 255 / 0);      /* transparent/clear */
+  --color-night-06: rgb(5 7 12 / 0.06);
+  --color-night-14: rgb(5 7 12 / 0.14);
+  --color-night-30: rgb(5 7 12 / 0.30);
+  --color-night-45: rgb(5 7 12 / 0.45);
+  --color-night-60: rgb(5 7 12 / 0.60);
+  --color-night-70: rgb(5 7 12 / 0.70);
+  --color-paper-10: rgb(242 238 230 / 0.10);
+  --color-paper-16: rgb(242 238 230 / 0.16);
+  --color-paper-40: rgb(242 238 230 / 0.40);
+  --color-paper-50: rgb(242 238 230 / 0.50);
+  --color-paper-72: rgb(242 238 230 / 0.72);
+  --color-paper-85: rgb(242 238 230 / 0.85);
+  --color-paper-90: rgb(242 238 230 / 0.90);
+
+  /* Прежние имена (используются в коде секций и JS) — псевдонимы примитивов */
+  --c-white: var(--color-neutral-0);
+  --c-night: var(--color-neutral-950);
+  --c-day: var(--color-neutral-50);
+  --c-paper: var(--color-warm-50);
+  --c-rec: var(--color-red-500);
+  --c-paper-90: var(--color-paper-90);
+  --c-paper-85: var(--color-paper-85);
+  --c-paper-55: rgb(242 238 230 / 0.55);    /* только графика выноски hero, не роль интерфейса */
+  --c-paper-40: var(--color-paper-40);
+
+  /* ---------- 3. Spacing (Figma: spacing) ---------- */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --space-96: 96px;
+  /* grid/margin-desktop 64 → grid/margin-mobile 20: поле тянется пропорционально ширине */
+  --pad-x: clamp(20px, 4.444vw, 64px);
+  --pad-top: clamp(20px, 2.64vw, 38px);
+  --pad-bottom: clamp(24px, 3.82vw, 55px);
+
+  /* ---------- Radius (Figma: radius) ---------- */
+  --radius-none: 0;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+  --radius-btn: var(--radius-md);           /* прежнее имя */
+
+  /* ---------- Component sizes (Figma: component sizes) ---------- */
+  --size-icon-sm: 12px;
+  --size-icon-md: 16px;
+  --size-icon-lg: 24px;
+  --size-cta-height: 62px;
+  --size-cta-width: 212px;                  /* ширина базы Button / Base */
+  --size-marker: 28px;
+  --size-hit: 44px;
+  --size-dot: 9px;
+  --size-header: calc(var(--space-12) * 2 + var(--size-hit));   /* хедер сайта: 12 + строка 44 + 12 = 68 px, одинаково в обеих темах */
+
+  /* ---------- Typography (Figma: text styles) ----------
+     Крупные роли тянутся между мобильным (390) и десктопным (1440) значениями UI-кита.
+     Использование: font: var(--type-h1); letter-spacing: var(--type-h1-ls); */
+  --f-display: "Non Bureau", "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  /* Display/Numeral · Mobile/Display Numeral */
+  --type-display-numeral-size: clamp(72px, 45.257px + 6.8571vw, 144px);
+  --type-display-numeral: 300 var(--type-display-numeral-size)/0.85 var(--f-display);
+  --type-display-numeral-ls: -0.04em;
+  /* Display/Large · Mobile/Display Large */
+  --type-display-size: clamp(48px, 30.171px + 4.5714vw, 96px);
+  --type-display: 300 var(--type-display-size)/0.95 var(--f-display);
+  --type-display-ls: -0.02em;
+  /* Heading/H1 · Mobile/Heading */
+  --type-h1-size: clamp(32px, 17.143px + 3.8095vw, 72px);
+  --type-h1: 300 var(--type-h1-size)/0.95 var(--f-display);
+  --type-h1-ls: -0.02em;
+  /* Heading/Hero · Mobile/Hero */
+  --type-hero-size: clamp(40px, 31.086px + 2.2857vw, 64px);
+  --type-hero: 300 var(--type-hero-size)/1 var(--f-display);
+  --type-hero-ls: -0.01em;
+  /* Heading/H2 · Mobile/Heading */
+  --type-h2-size: clamp(32px, 23.086px + 2.2857vw, 56px);
+  --type-h2: 300 var(--type-h2-size)/0.98 var(--f-display);
+  --type-h2-ls: -0.03em;
+  /* Heading/H3 · Mobile/H3 */
+  --type-h3-size: clamp(24px, 18.057px + 1.5238vw, 40px);
+  --type-h3: 300 var(--type-h3-size)/1.05 var(--f-display);
+  --type-h3-ls: -0.02em;
+  /* Title */
+  --type-title-size: 24px;
+  --type-title: 400 var(--type-title-size)/1.2 var(--f-display);
+  --type-title-ls: 0;
+  /* Text/Lead */
+  --type-lead-size: 20px;
+  --type-lead: 400 var(--type-lead-size)/1.4 var(--f-display);
+  --type-lead-ls: 0.01em;
+  /* Text/Body */
+  --type-body-size: 16px;
+  --type-body: 400 var(--type-body-size)/1.45 var(--f-display);
+  --type-body-ls: 0.02em;
+  /* Text/Small */
+  --type-small-size: 14px;
+  --type-small: 400 var(--type-small-size)/1.4 var(--f-display);
+  --type-small-ls: 0.02em;
+  /* Text/Link */
+  --type-link-size: 14px;
+  --type-link: 400 var(--type-link-size)/1 var(--f-display);
+  --type-link-ls: 0.04em;
+  /* Mono/Button */
+  --type-button-size: 14px;
+  --type-button: 500 var(--type-button-size)/1 var(--f-mono);
+  --type-button-ls: 0;
+  --type-button-case: uppercase;
+  /* Mono/Button Regular */
+  --type-button-regular-size: 14px;
+  --type-button-regular: 400 var(--type-button-regular-size)/1 var(--f-mono);
+  --type-button-regular-ls: 0;
+  --type-button-regular-case: uppercase;
+  /* Mono/Wordmark */
+  --type-wordmark-size: 14px;
+  --type-wordmark: 500 var(--type-wordmark-size)/normal var(--f-mono);
+  --type-wordmark-ls: 0.06em;
+  --type-wordmark-case: uppercase;
+  /* Mono/Control */
+  --type-control-size: 12px;
+  --type-control: 500 var(--type-control-size)/16px var(--f-mono);
+  --type-control-ls: 0;
+  --type-control-case: uppercase;
+  /* Mono/Label */
+  --type-label-size: 12px;
+  --type-label: 500 var(--type-label-size)/1.4 var(--f-mono);
+  --type-label-ls: 0.06em;
+  --type-label-case: uppercase;
+  /* Mono/Label Regular */
+  --type-label-regular-size: 12px;
+  --type-label-regular: 400 var(--type-label-regular-size)/1.4 var(--f-mono);
+  --type-label-regular-ls: 0.06em;
+  --type-label-regular-case: uppercase;
+  /* Mono/Meta */
+  --type-meta-size: 12px;
+  --type-meta: 500 var(--type-meta-size)/1.4 var(--f-mono);
+  --type-meta-ls: 0.04em;
+  --type-meta-case: none;
+
+  /* ---------- Motion (сайт; в Figma не описано — не менять без решения) ----------
+     Критически задемпфированный отклик (Apple: damping 1.0, response ≈0,3 с) */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-press: 90ms;
+  --t-hover: 220ms;
+}
+
+/* Мобильные значения, которые в UI-ките отличаются не только кеглем */
+@media (max-width: 599px) {
+  :root {
+    --type-display-ls: -0.025em;
+    --type-h1-ls: -0.03em;
+  }
+}
+/* Ниже самого узкого кадра UI-кита (Mobile 390): крупные заголовки уменьшаются в той же пропорции,
+   что прежние локальные правила секций для 320 px (32 → 28). Значения UI-кита при ≥ 360 px не меняются. */
+@media (max-width: 359px) {
+  :root {
+    --type-display-numeral-size: 63px;
+    --type-display-size: 42px;
+    --type-h1-size: 28px;
+    --type-hero-size: 35px;
+    --type-h2-size: 28px;
+    --type-h3-size: 21px;
+  }
+}
+
+/* ---------- 2. Semantic (Figma: semantic · Dark | Light) ----------
+   По умолчанию — Dark (страница начинается с тёмного первого экрана). */
+:root,
+[data-theme="dark"],
+[data-header-theme="dark"] {
+  --color-bg-page: var(--color-neutral-950);
+  --color-bg-surface: var(--color-neutral-900);
+  --color-bg-placeholder: var(--color-neutral-300);
+  --color-bg-overlay: var(--color-night-60);
+  --color-text-primary: var(--color-warm-50);
+  --color-text-secondary: var(--color-paper-72);
+  --color-text-tertiary: var(--color-paper-50);
+  --color-text-inverse: var(--color-neutral-950);
+  --color-border-default: var(--color-paper-16);
+  --color-border-strong: var(--color-paper-40);
+  --color-action-primary-bg: var(--color-warm-50);
+  --color-action-primary-bg-hover: var(--color-neutral-0);
+  --color-action-primary-border: var(--color-paper-40);
+  --color-action-primary-border-hover: var(--color-neutral-0);
+  --color-action-secondary-bg-hover: var(--color-paper-10);
+  --color-action-secondary-border-hover: var(--color-paper-85);
+  --color-action-compact-bg: var(--color-neutral-0);
+  --color-action-compact-bg-hover: var(--color-warm-50);
+  --color-action-compact-text: var(--color-neutral-950);
+  --color-focus-ring: var(--color-paper-72);
+  --color-status-recording-label: var(--color-paper-90);
+}
+[data-theme="light"],
+[data-header-theme="light"] {
+  --color-bg-page: var(--color-neutral-50);
+  --color-bg-surface: var(--color-neutral-0);
+  --color-bg-placeholder: var(--color-neutral-300);
+  --color-bg-overlay: var(--color-night-60);
+  --color-text-primary: var(--color-neutral-950);
+  --color-text-secondary: var(--color-night-60);
+  --color-text-tertiary: var(--color-night-45);
+  --color-text-inverse: var(--color-warm-50);
+  --color-border-default: var(--color-night-14);
+  --color-border-strong: var(--color-night-30);
+  --color-action-primary-bg: var(--color-neutral-950);
+  --color-action-primary-bg-hover: var(--color-neutral-900);
+  --color-action-primary-border: var(--color-neutral-950);
+  --color-action-primary-border-hover: var(--color-neutral-900);
+  --color-action-secondary-bg-hover: var(--color-night-06);
+  --color-action-secondary-border-hover: var(--color-night-70);
+  --color-action-compact-bg: var(--color-neutral-950);
+  --color-action-compact-bg-hover: var(--color-neutral-900);
+  --color-action-compact-text: var(--color-neutral-0);
+  --color-focus-ring: var(--color-night-60);
+  --color-status-recording-label: var(--color-night-70);
+}
+/* Роли, которые ссылаются на другие семантические роли (одинаковы в обеих темах).
+   Объявлены на тех же узлах, чтобы ссылка разрешалась в теме ближайшего предка. */
+:root,
+[data-theme],
+[data-header-theme] {
+  --color-action-primary-text: var(--color-text-inverse);
+  --color-action-secondary-bg: var(--color-clear);
+  --color-action-secondary-text: var(--color-text-primary);
+  --color-action-secondary-border: var(--color-border-strong);
+  --color-link-default: var(--color-text-secondary);
+  --color-link-hover: var(--color-text-primary);
+  --color-status-recording: var(--color-red-500);
+  --color-marker-bg: var(--color-neutral-0);
+  --color-marker-text: var(--color-neutral-950);
+}

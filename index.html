@@ -1,0 +1,1240 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Рекордер сновидений</title>
+  <meta name="description" content="Два тонких патча на висках записывают сон, а утром приложение показывает запись.">
+  <meta name="theme-color" content="#05070c">
+  <link rel="icon" href="data:,">
+  <script>if (/[?&]grid\b/.test(location.search)) document.documentElement.classList.add('show-grid');</script>
+  <script>
+    /* Позиция и якоря (23.12.2026). Прокрутку при загрузке ведёт сайт, а не браузер (scrollRestoration = manual):
+       закреплённые сцены меряются только после загрузки, и восстановление браузера ставило страницу не туда
+       или к первому экрану.
+       - Перезагрузка (и «назад/вперёд» в истории браузера) при сохранённой позиции: страница скрыта до восстановления,
+         js/scroll-memory.js после загрузки ставит её в тот же раздел и на ту же позицию внутри него и показывает.
+         Якорь в адресе при перезагрузке не важнее сохранённой позиции — это та же страница.
+       - Прямая ссылка с #якорем (новый переход): страница собирается с первого экрана, после загрузки
+         js/pending-links.js ставит её в точку приземления раздела и возвращает #якорь в адрес.
+       - Первое посещение без сохранённого состояния — первый экран. */
+    (function () {
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      var type = nav ? nav.type : (performance.navigation && performance.navigation.type === 1 ? 'reload' : 'navigate');
+      var saved = null;
+      try { saved = JSON.parse(sessionStorage.getItem('dreamrec:pos:' + location.pathname)); } catch (e) {}
+      if ((type === 'reload' || type === 'back_forward') && saved && typeof saved.y === 'number') {
+        window.__dreamRestore = saved;
+        document.documentElement.classList.add('is-restoring');
+        if (location.hash.length > 1) { window.__dreamRestoreHash = location.hash; history.replaceState(null, '', location.pathname + location.search); }
+      } else if (location.hash.length > 1) {
+        window.__dreamHash = location.hash;
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+    })();
+  </script>
+  <style>html.is-restoring body { opacity: 0; } html.is-restored body { transition: opacity 220ms ease-out; }</style>
+
+  <link rel="preload" href="assets/fonts/non-bureau-light.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/jetbrains-mono-cyrillic-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/img/hero-poster-start.jpg" as="image">
+
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/grid.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/hero.css">
+  <link rel="stylesheet" href="css/comfort.css">
+  <link rel="stylesheet" href="css/app-phone.css">
+  <link rel="stylesheet" href="css/demo.css">
+  <link rel="stylesheet" href="css/howto.css">
+  <link rel="stylesheet" href="css/anatomy.css">
+  <link rel="stylesheet" href="css/library.css">
+  <link rel="stylesheet" href="css/kit.css">
+  <link rel="stylesheet" href="css/buy.css">
+  <link rel="stylesheet" href="css/faq.css">
+  <link rel="stylesheet" href="css/footer.css">
+</head>
+<body>
+  <!-- Иконки интерфейса — один источник (мастера icon/* из UI-кита Figma). Использование:
+       <svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg> — см. css/components.css -->
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <!-- Стрелки — мастер icon/arrow-down из UI-кита (16 px, линия 1,2); arrow-right и arrow-up — та же геометрия, повёрнутая -->
+    <symbol id="i-arrow-down" viewBox="0 0 16 16"><path d="M8 3.33V12.67M12.67 8 8 12.67 3.33 8" fill="none" stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 16 16"><path d="M3.33 8H12.67M8 3.33 12.67 8 8 12.67" fill="none" stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 16 16"><path d="M8 12.67V3.33M3.33 8 8 3.33 12.67 8" fill="none" stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke"/></symbol>
+    <!-- Иконки приложения (мастера icon/download, icon/volume, icon/back10, icon/fwd10 из UI-кита) -->
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4V15M7 10.5 12 15.5 17 10.5M5 19.5H19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4.5 9.5H7.5L12 6V18L7.5 14.5H4.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></symbol>
+    <symbol id="i-back10" viewBox="0 0 24 24"><path d="M5.6 9.5A7 7 0 1 1 12 19M5 4.5V9.5H10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></symbol>
+    <symbol id="i-fwd10" viewBox="0 0 24 24"><path d="M18.4 9.5A7 7 0 1 0 12 19M19 4.5V9.5H14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H21" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3V13M3 8H13" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></symbol>
+    <symbol id="i-description" viewBox="0 0 24 24"><path d="M7 3.75h6.5L18.25 8.5v11.75H7z M13.25 3.75V8.75h5 M9.75 12.25h5.5 M9.75 15.25h5.5" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4 M7.5 8.5 12 4l4.5 4.5 M8.5 11.75H6v8.5h12v-8.5h-2.5" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.75 6.75h14.5 M9.25 6.5V4.25h5.5V6.5 M6.5 6.75l.9 13h9.2l.9-13 M10.25 10.5v5.75 M13.75 10.5v5.75" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5.5 M11 6.5 5.5 12l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12 M15.5 6v12" fill="none" stroke="currentColor" stroke-width="1.75" vector-effect="non-scaling-stroke" stroke-linecap="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.75v12.5L18 12z" fill="currentColor"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main">К содержанию</a>
+
+  <!-- Фрейм Figma «Ночной сеанс 1440px», node 444:682 -->
+  <header class="site-header" data-node="444:688–444:698">
+    <!-- Вордмарк: плавный возврат к первому экрану (js/pending-links.js, #main → самый верх страницы) -->
+    <a class="wordmark" href="#main" aria-label="Dreamrec, к первому экрану">
+      <span class="wordmark__dot" aria-hidden="true"></span>
+      <span class="wordmark__text">Dreamrec</span>
+    </a>
+
+    <nav class="nav" aria-label="Основная навигация">
+      <ul class="nav__list">
+        <!-- Меню разделов (Figma: Header / Actions / Menu, icon/menu). Панель — временная, без оформления;
+             поведение — js/site-menu.js -->
+        <li class="nav__item"><button class="icon-btn nav__menu" type="button" aria-label="Открыть меню разделов" aria-expanded="false" aria-controls="site-menu" data-menu-toggle><svg class="icon icon--lg" aria-hidden="true"><use href="#i-menu"/></svg></button></li>
+        <li class="nav__item"><a class="btn btn--compact" href="#kupit" data-pending="Купить"><span class="btn__label">Купить</span></a></li>
+      </ul>
+    </nav>
+
+    <!-- Временная панель меню: ссылки на разделы в порядке секций на странице (те же, что в подвале).
+         Визуал и выезд справа — отдельная задача. -->
+    <nav class="site-menu" id="site-menu" aria-label="Разделы страницы" data-menu>
+      <ul class="site-menu__list">
+        <li><a class="nav-link" href="#rezultat" data-pending="Просмотр утром">Просмотр утром</a></li>
+        <li><a class="nav-link" href="#kak-polzovatsya" data-pending="Как пользоваться">Как пользоваться</a></li>
+        <li><a class="nav-link" href="#sozdany-dlya-sna" data-pending="Комфорт">Комфорт</a></li>
+        <li><a class="nav-link" href="#ustroystvo" data-pending="Устройство патча">Устройство патча</a></li>
+        <li><a class="nav-link" href="#biblioteka" data-pending="Сны, которые остаются">Сны, которые остаются</a></li>
+        <li><a class="nav-link" href="#komplekt" data-pending="Комплект">Комплект</a></li>
+        <li><a class="nav-link" href="#kupit" data-pending="Цена">Цена</a></li>
+        <li><a class="nav-link" href="#faq" data-pending="Вопросы">Вопросы</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title" data-header-theme="dark">
+      <div class="hero__media" aria-hidden="true">
+        <video class="hero__video" id="hero-video"
+               poster="assets/img/hero-poster.jpg"
+               autoplay muted playsinline preload="auto"
+               disablepictureinpicture disableremoteplayback>
+          <source src="assets/video/hero.mp4" type="video/mp4">
+        </video>
+        <script>
+          /* Синхронно, до старта: не запускать движение при «уменьшить движение» */
+          (function () {
+            var v = document.getElementById('hero-video');
+            if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+              v.removeAttribute('autoplay'); v.autoplay = false; v.preload = 'metadata';
+              document.documentElement.classList.add('motion-reduced');
+            } else {
+              v.setAttribute('poster', 'assets/img/hero-poster-start.jpg');
+            }
+          })();
+        </script>
+        <div class="hero__grade"></div>
+
+        <!-- Запись на патчах: кольца из этапа 03 «Патчи записывают сон» следуют за обоими патчами
+             (js/patch-track.js — покадровый трекинг, js/hero-video.js — синхронизация с временем ролика).
+             SVG в координатах кадра 1620 × 1080; группа патча — круг радиуса 100, его матрица = контур патча на кадре. -->
+        <div class="hero__rings" data-hero-rings>
+          <svg class="hero__rings-svg" viewBox="0 0 1620 1080" preserveAspectRatio="none" focusable="false">
+            <g class="hero__ring" data-patch="A" opacity="0">
+              <circle class="hero__track" r="121" pathLength="100"/>
+              <circle class="hero__track" r="86.5" pathLength="100"/>
+              <circle class="hero__track" r="53.5" pathLength="100"/>
+              <circle class="hero__arc hero__arc--1" r="121" pathLength="100"/>
+              <circle class="hero__arc hero__arc--2" r="86.5" pathLength="100"/>
+              <circle class="hero__arc hero__arc--3" r="53.5" pathLength="100"/>
+              <circle class="hero__core" r="3.5"/>
+            </g>
+            <g class="hero__ring" data-patch="B" opacity="0">
+              <circle class="hero__track" r="121" pathLength="100"/>
+              <circle class="hero__track" r="86.5" pathLength="100"/>
+              <circle class="hero__track" r="53.5" pathLength="100"/>
+              <circle class="hero__arc hero__arc--1" r="121" pathLength="100"/>
+              <circle class="hero__arc hero__arc--2" r="86.5" pathLength="100"/>
+              <circle class="hero__arc hero__arc--3" r="53.5" pathLength="100"/>
+              <circle class="hero__core" r="3.5"/>
+            </g>
+          </svg>
+        </div>
+        <div class="hero__fade"></div>
+      </div>
+
+      <div class="hero__content">
+        <h1 class="hero__title" id="hero-title">Просыпайтесь с&nbsp;записью своих снов</h1>
+
+        <div class="hero__actions">
+          <!-- Обе кнопки ведут к разделам ниже — стрелка вниз (на месте прежней суммы у «Купить»). -->
+          <a class="btn btn--primary" href="#kupit" data-pending="Купить">
+            <span class="btn__label">Купить</span>
+            <svg class="icon btn__icon" data-dir="down" aria-hidden="true"><use href="#i-arrow-down"/></svg>
+          </a>
+          <a class="btn btn--secondary" href="#kak-polzovatsya" data-pending="Как пользоваться">
+            <span class="btn__label">Узнать, как работает</span>
+            <svg class="icon btn__icon" data-dir="down" aria-hidden="true"><use href="#i-arrow-down"/></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Секция 02 «Демонстрация результата». По итогам второго тестирования (19.12.2026):
+         вместо статичного телефона и кнопки «Смотреть запись» — автопоказ мобильного приложения внутри телефона
+         (js/app-demo.js, css/app-phone.css; экраны — Figma «приложение», 472:140).
+         Демонстрация не реагирует на нажатия (inert); настоящий элемент управления один — «Пауза» под телефоном.
+         Светлая поверхность поднимается поверх первого экрана (data-sheet, js/scroll-transition.js). -->
+    <section class="demo" id="rezultat" aria-labelledby="demo-title" data-sheet data-header-theme="light">
+      <div class="demo__stage grid">
+        <div class="demo__copy" data-seq-scope>
+          <h2 class="demo__title" id="demo-title" data-seq>Утром сон можно пересмотреть</h2>
+          <p class="demo__lead" data-seq>Ночью патчи записывают сон как видео со&nbsp;звуком, утром запись появляется в&nbsp;приложении на&nbsp;телефоне. Рекордер ничего не&nbsp;придумывает и&nbsp;не&nbsp;меняет сюжет. Смотреть, скачать или удалить запись решаете только вы.</p>
+        </div>
+
+        <figure class="demo__device" id="demo-app" data-app-demo>
+          <div class="phone" role="img" aria-label="Автопоказ приложения Dreamrec на телефоне: библиотека снов, просмотр записи этой ночи, скачивание и удаление записи.">
+            <div class="phone__body">
+            <div class="phone__screen" data-app-screen>
+              <!-- Интерфейс приложения в размерах макета 390 × 844, масштабируется под экран (js/app-demo.js).
+                   Демонстрация: не реагирует на нажатия и не попадает в порядок фокуса. -->
+              <div class="app" data-app data-state="library" aria-hidden="true" inert>
+
+                <!-- Статус-бар iPhone -->
+                <!-- Статус-бар iPhone: векторы компонента «Status Bar - iPhone» (iPhone 17 Pro) из макета приложения в Figma,
+                     время 9:41 переведено в кривые. Цвет берётся из currentColor, остров всегда чёрный. -->
+                <div class="app__status">
+                  <svg class="app__statusbar" width="390" height="62" viewBox="0 0 390 62" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M58.0579 25.7393C58.7251 25.7393 59.3578 25.863 59.956 26.1103C60.5542 26.3519 61.0834 26.7315 61.5436 27.2492C62.0037 27.7611 62.3661 28.4197 62.6307 29.225C62.901 30.0302 63.0362 30.9937 63.0362 32.1153V32.1326C63.0362 33.5303 62.832 34.7267 62.4236 35.7218C62.021 36.7169 61.4458 37.479 60.698 38.0082C59.9503 38.5374 59.053 38.802 58.0061 38.802C57.2469 38.802 56.5595 38.6639 55.9441 38.3878C55.3343 38.106 54.8282 37.7206 54.4255 37.2317C54.0229 36.7428 53.7526 36.182 53.6145 35.5492L53.5973 35.4543H55.7888L55.8146 35.5406C55.9239 35.8282 56.0792 36.0813 56.2805 36.2999C56.4876 36.5127 56.7349 36.6795 57.0225 36.8003C57.3159 36.9211 57.6466 36.9815 58.0148 36.9815C58.6705 36.9815 59.2054 36.7888 59.6196 36.4034C60.0394 36.0123 60.3529 35.4917 60.56 34.8418C60.7671 34.186 60.885 33.4613 60.9137 32.6675C60.9195 32.5812 60.9224 32.4978 60.9224 32.4173C60.9224 32.331 60.9224 32.2476 60.9224 32.1671L60.5427 30.0964C60.5427 29.619 60.4306 29.1876 60.2063 28.8022C59.9877 28.4168 59.6915 28.112 59.3176 27.8876C58.9494 27.6633 58.5353 27.5512 58.0752 27.5512C57.6207 27.5512 57.2066 27.6633 56.8327 27.8876C56.4589 28.1062 56.1598 28.4024 55.9354 28.7763C55.7169 29.1502 55.6076 29.573 55.6076 30.0446V30.0619C55.6076 30.5393 55.714 30.9649 55.9268 31.3388C56.1396 31.7069 56.4301 31.9974 56.7982 32.2102C57.1663 32.4231 57.5834 32.5295 58.0493 32.5295C58.5209 32.5295 58.9437 32.4259 59.3176 32.2189C59.6915 32.006 59.9877 31.7184 60.2063 31.3561C60.4306 30.9879 60.5427 30.5709 60.5427 30.105V30.0964H61.0518V32.3742H60.7584C60.6089 32.702 60.3874 33.0098 60.0941 33.2974C59.8007 33.5792 59.4384 33.8064 59.007 33.979C58.5756 34.1515 58.0752 34.2378 57.5057 34.2378C56.7119 34.2378 56.0073 34.0595 55.3919 33.7029C54.7822 33.3462 54.3019 32.8573 53.951 32.2361C53.6059 31.6149 53.4333 30.9132 53.4333 30.1309V30.1137C53.4333 29.2739 53.6318 28.5232 54.0287 27.8618C54.4255 27.2003 54.972 26.6826 55.668 26.3087C56.3639 25.9291 57.1606 25.7393 58.0579 25.7393ZM66.9102 36.8262C66.519 36.8262 66.1912 36.6968 65.9266 36.4379C65.6677 36.1733 65.5383 35.8512 65.5383 35.4716C65.5383 35.0862 65.6677 34.7641 65.9266 34.5053C66.1912 34.2464 66.519 34.117 66.9102 34.117C67.307 34.117 67.6349 34.2464 67.8937 34.5053C68.1526 34.7641 68.282 35.0862 68.282 35.4716C68.282 35.8512 68.1526 36.1733 67.8937 36.4379C67.6349 36.6968 67.307 36.8262 66.9102 36.8262ZM66.9102 30.4243C66.519 30.4243 66.1912 30.2948 65.9266 30.036C65.6677 29.7714 65.5383 29.4493 65.5383 29.0697C65.5383 28.6843 65.6677 28.3622 65.9266 28.1033C66.1912 27.8445 66.519 27.7151 66.9102 27.7151C67.307 27.7151 67.6349 27.8445 67.8937 28.1033C68.1526 28.3622 68.282 28.6843 68.282 29.0697C68.282 29.4493 68.1526 29.7714 67.8937 30.036C67.6349 30.2948 67.307 30.4243 66.9102 30.4243ZM76.8323 38.5V36.1101H70.741V34.2896C71.0688 33.7259 71.3996 33.1651 71.7332 32.6071C72.0668 32.0434 72.4033 31.4826 72.7426 30.9247C73.082 30.361 73.4214 29.8059 73.7607 29.2595C74.1058 28.7073 74.451 28.1637 74.7961 27.6288C75.1412 27.0939 75.4834 26.5676 75.8228 26.0499H78.9634V34.2723H80.6372V36.1101H78.9634V38.5H76.8323ZM72.803 34.3241H76.8668V27.8273H76.746C76.4872 28.2184 76.2254 28.621 75.9608 29.0352C75.6963 29.4493 75.4288 29.8721 75.1585 30.3035C74.8881 30.7349 74.6178 31.1691 74.3474 31.6063C74.0828 32.0434 73.8182 32.4806 73.5537 32.9177C73.2948 33.3491 73.0446 33.7776 72.803 34.2033V34.3241ZM85.7794 38.5V28.2414H85.6414L82.5353 30.4243V28.3363L85.7881 26.0499H88.0054V38.5H85.7794Z"/>
+                    <path class="app__island" d="M132.5 32.5833C132.5 22.3661 140.783 14.0833 151 14.0833H239C249.217 14.0833 257.5 22.3661 257.5 32.5833V32.5833C257.5 42.8006 249.217 51.0833 239 51.0833H151C140.783 51.0833 132.5 42.8006 132.5 32.5833V32.5833Z" fill="#000"/>
+                    <path d="M276.25 35.3333C276.25 34.4129 276.997 33.6667 277.917 33.6667V33.6667C278.838 33.6667 279.584 34.4129 279.584 35.3333V38.3333C279.584 39.2538 278.838 40 277.917 40V40C276.997 40 276.25 39.2538 276.25 38.3333V35.3333Z"/>
+                    <path d="M281.917 32.9966C281.917 32.0762 282.663 31.33 283.584 31.33V31.33C284.504 31.33 285.25 32.0762 285.25 32.9966V38.3333C285.25 39.2538 284.504 40 283.584 40V40C282.663 40 281.917 39.2538 281.917 38.3333V32.9966Z"/>
+                    <path d="M287.584 30.6666C287.584 29.7462 288.33 29 289.25 29V29C290.171 29 290.917 29.7462 290.917 30.6666V38.3333C290.917 39.2538 290.171 40 289.25 40V40C288.33 40 287.584 39.2538 287.584 38.3333V30.6666Z"/>
+                    <path d="M293.25 28C293.25 27.0795 293.996 26.3333 294.917 26.3333V26.3333C295.837 26.3333 296.584 27.0795 296.584 28V38.3333C296.584 39.2538 295.837 40 294.917 40V40C293.996 40 293.25 39.2538 293.25 38.3333V28Z"/>
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M304.999 30.8762C305.486 31.3775 306.244 31.2915 306.859 30.7473C308.889 28.914 311.421 27.9687 314.253 27.9687C317.084 27.9687 319.63 28.9426 321.646 30.7473C322.247 31.3059 323.005 31.3631 323.506 30.8762C324.006 30.3606 324.078 29.5871 323.563 29.0429C321.418 26.8515 317.914 25.3333 314.253 25.3333C310.591 25.3333 307.073 26.8659 304.942 29.0572C304.427 29.5871 304.485 30.3606 304.999 30.8905V30.8762ZM308.532 34.4711C309.09 35.0154 309.805 34.9581 310.434 34.4425C311.464 33.6261 312.837 33.0675 314.253 33.0818C315.654 33.0818 317.027 33.6261 318.071 34.4568C318.7 34.9724 319.444 35.0011 319.987 34.4568C320.517 33.9126 320.602 33.0818 320.045 32.5662C318.657 31.3202 316.569 30.4465 314.267 30.4465C311.964 30.4465 309.862 31.3202 308.489 32.5662C308.003 33.0246 307.903 33.8123 308.546 34.4711H308.532ZM313.309 39.2262C313.924 39.8134 314.567 39.8134 315.182 39.2262L316.341 38.1091C316.955 37.5075 317.084 36.7484 316.383 36.2328C315.797 35.8175 315.053 35.5453 314.253 35.5453C313.452 35.5453 312.694 35.8175 312.122 36.2471C311.421 36.7484 311.564 37.5218 312.179 38.1091L313.323 39.2262H313.309Z"/>
+                    <path d="M331.917 32.0667C331.917 29.8264 331.917 28.7063 332.352 27.8507C332.736 27.098 333.348 26.4861 334.101 26.1026C334.956 25.6667 336.076 25.6667 338.317 25.6667H351.85C354.09 25.6667 355.21 25.6667 356.065 26.1026C356.818 26.4861 357.43 27.098 357.814 27.8507C358.25 28.7063 358.25 29.8264 358.25 32.0667V32.9333C358.25 35.1735 358.25 36.2936 357.814 37.1493C357.43 37.9019 356.818 38.5138 356.065 38.8973C355.21 39.3333 354.09 39.3333 351.85 39.3333H338.317C336.076 39.3333 334.956 39.3333 334.101 38.8973C333.348 38.5138 332.736 37.9019 332.352 37.1493C331.917 36.2936 331.917 35.1735 331.917 32.9333V32.0667Z"/>
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M359.25 30V35C359.851 34.8625 361.25 33.75 361.25 32.5C361.25 31.25 359.851 30.1375 359.25 30Z"/>
+                  </svg>
+                </div>
+
+                <!-- UI 01 · Библиотека -->
+                <div class="app__view app__lib" data-view="library">
+                  <div class="app__bar">
+                    <span class="app__logo"><span class="app__logo-dot"></span>Dreamrec</span>
+                    <span class="app__meta" data-app-count>3 записи</span>
+                  </div>
+                  <h3 class="app__h1">Библиотека снов</h3>
+
+                  <div class="app__group">
+                    <div class="app__group-label"><span class="app__meta">Сегодня · 28 ноября</span><span class="app__status-rec">Готова к просмотру</span></div>
+                    <div class="app__preview">
+                      <picture>
+                        <source type="image/webp" srcset="assets/img/dreams/story-02-2-800.webp 800w, assets/img/dreams/story-02-2-1400.webp 1400w" sizes="700px">
+                        <img src="assets/img/dreams/story-02-2-1400.jpg" width="1400" height="1006" alt="" decoding="async" loading="lazy">
+                      </picture>
+                    </div>
+                    <div class="app__titlerow"><span class="app__h2">Рыбы в&nbsp;оранжерее</span><span class="app__dur">24:18</span></div>
+                    <p class="app__desc">Вы оказались в&nbsp;необычной оранжерее и&nbsp;последовали за&nbsp;золотой рыбой, плывущей по&nbsp;воздуху. Постепенно над стеклянной крышей появилось море, а&nbsp;пространство погрузилось в&nbsp;темноту.</p>
+                    <div class="app__actions">
+                      <span class="app__btn" data-tap="watch">Смотреть запись<svg class="app__ico"><use href="#i-play"/></svg></span>
+                      <span class="app__square" data-tap="more-main" data-head-thumb="assets/img/dreams/story-02-2-480.jpg" data-head-title="Рыбы в оранжерее" data-head-meta="28 ноября · 24:18"><svg class="app__ico"><use href="#i-more"/></svg></span>
+                    </div>
+                  </div>
+
+                  <div class="app__group" data-app-row-group>
+                    <div class="app__group-label app__group-label--short"><span class="app__meta">27 ноября</span></div>
+                    <div class="app__row" data-app-row>
+                      <span class="app__thumb"><img src="assets/img/dreams/story-01-2-480.jpg" width="480" height="345" alt="" decoding="async" loading="lazy"></span>
+                      <span class="app__rowtext"><span class="app__h3">Море за&nbsp;окном</span><span class="app__dur app__dur--muted">31:07</span></span>
+                      <span class="app__more" data-tap="more" data-head-thumb="assets/img/dreams/story-01-2-480.jpg" data-head-title="Море за окном" data-head-meta="27 ноября · 31:07"><svg class="app__ico"><use href="#i-more"/></svg></span>
+                    </div>
+                  </div>
+                  <div class="app__group">
+                    <div class="app__group-label"><span class="app__meta">26 ноября</span></div>
+                    <div class="app__row">
+                      <span class="app__thumb"><img src="assets/img/dreams/story-03-2-480.jpg" width="480" height="345" alt="" decoding="async" loading="lazy"></span>
+                      <span class="app__rowtext"><span class="app__h3">У&nbsp;бабушки дома</span><span class="app__dur app__dur--muted">12:46</span></span>
+                      <span class="app__more"><svg class="app__ico"><use href="#i-more"/></svg></span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- UI 02 · Плеер -->
+                <div class="app__view app__player" data-view="player">
+                  <div class="app__bar app__bar--dark">
+                    <span class="app__back" data-tap="back"><svg class="app__ico"><use href="#i-back"/></svg>Библиотека</span>
+                    <span class="app__bar-icons"><svg class="app__ico"><use href="#i-volume"/></svg><svg class="app__ico"><use href="#i-more"/></svg></span>
+                  </div>
+                  <div class="app__video">
+                    <picture>
+                      <source type="image/webp" srcset="assets/img/dreams/story-02-2-800.webp 800w, assets/img/dreams/story-02-2-1400.webp 1400w" sizes="1300px">
+                      <img src="assets/img/dreams/story-02-2-1400.jpg" width="1400" height="1006" alt="" decoding="async" loading="lazy">
+                    </picture>
+                  </div>
+                  <div class="app__info">
+                    <span class="app__meta app__meta--dark">28 ноября · сегодня</span>
+                    <span class="app__h2">Рыбы в&nbsp;оранжерее</span>
+                  </div>
+                  <div class="app__timeline">
+                    <span class="app__track"><span class="app__progress" data-app-progress></span></span>
+                    <span class="app__times"><span data-app-pos>04:32</span><span class="app__dur--dim">24:18</span></span>
+                  </div>
+                  <div class="app__controls">
+                    <svg class="app__ico app__ico--28"><use href="#i-back10"/></svg>
+                    <span class="app__pause"><svg class="app__ico"><use href="#i-pause"/></svg></span>
+                    <svg class="app__ico app__ico--28"><use href="#i-fwd10"/></svg>
+                  </div>
+                </div>
+
+                <!-- UI 03 · Меню действий с записью -->
+                <div class="app__scrim" data-app-scrim></div>
+                <div class="app__sheet" data-app-sheet>
+                  <span class="app__handle"></span>
+                  <div class="app__sheet-head">
+                    <span class="app__thumb app__thumb--sm"><img src="assets/img/dreams/story-01-2-480.jpg" width="480" height="345" alt="" decoding="async" loading="lazy" data-head-img></span>
+                    <span class="app__rowtext"><span class="app__h3" data-head-title>Море за&nbsp;окном</span><span class="app__meta" data-head-meta>27 ноября · 31:07</span></span>
+                    <svg class="app__ico app__sheet-close"><use href="#i-close"/></svg>
+                  </div>
+                  <div class="app__sheet-view" data-sheet-view="actions">
+                    <span class="app__item" data-tap="desc"><svg class="app__ico"><use href="#i-description"/></svg>Читать описание</span>
+                    <span class="app__item" data-tap="download"><svg class="app__ico"><use href="#i-download"/></svg>Скачать</span>
+                    <span class="app__item"><svg class="app__ico"><use href="#i-share"/></svg>Поделиться</span>
+                    <span class="app__item app__item--danger" data-tap="delete"><svg class="app__ico"><use href="#i-trash"/></svg>Удалить из&nbsp;библиотеки</span>
+                  </div>
+                  <!-- Подробное описание сна: читается до просмотра, видео не запускается -->
+                  <div class="app__sheet-view" data-sheet-view="desc">
+                    <p class="app__ask"><span class="app__h3">Подробное описание</span><span class="app__note app__note--long">Вы шли по&nbsp;пустому зданию, переходя из&nbsp;одного зала в&nbsp;другой. За&nbsp;последней дверью оказалась большая оранжерея. Среди тропических растений в&nbsp;воздухе плавали золотые рыбы. Одна из&nbsp;них подплыла к&nbsp;вам, и&nbsp;вы последовали за&nbsp;ней вглубь оранжереи. С&nbsp;каждым шагом растения становились выше, а&nbsp;звуки шагов сменялись шумом воды. Вскоре над стеклянной крышей появилось море, по&nbsp;поверхности которого скользили солнечные блики. Вы протянули руку к&nbsp;одной из&nbsp;рыб, и&nbsp;в&nbsp;этот момент оранжерея погрузилась в&nbsp;темноту.</span></p>
+                    <span class="app__item app__item--rule" data-tap="desc-close"><svg class="app__ico"><use href="#i-close"/></svg>Закрыть</span>
+                  </div>
+                  <div class="app__sheet-view" data-sheet-view="confirm">
+                    <p class="app__ask"><span class="app__h3">Удалить эту запись?</span><span class="app__note">Запись будет удалена без возможности восстановления.</span></p>
+                    <span class="app__item app__item--danger" data-tap="confirm"><svg class="app__ico"><use href="#i-trash"/></svg>Удалить</span>
+                    <span class="app__item"><svg class="app__ico"><use href="#i-close"/></svg>Отмена</span>
+                  </div>
+                </div>
+
+                <!-- Уведомление и индикатор касания -->
+                <p class="app__toast" data-app-toast></p>
+                <span class="app__tap" data-app-tap></span>
+              </div>
+            </div>
+            </div>
+          </div>
+
+        </figure>
+
+        <!-- Управление автопоказом: одна компактная кнопка pause / play (единственный настоящий элемент управления
+             демонстрацией; сам интерфейс в телефоне нажатий не принимает). Логика — js/app-demo.js -->
+        <button class="media-btn demo__control" type="button" aria-label="Поставить демонстрацию на паузу" aria-controls="demo-app" data-app-pause>
+          <svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- Секция 03 «Как пользоваться» (раскадровка 240:197). Четыре этапа одной ночи:
+         перед сном → засыпание → быстрый сон (REM) → утром.
+         По итогам тестирований (19.12.2026): заголовок шага — действие, фаза ночи — подпись, часов нет;
+         ночь разделена на ожидание и запись, чтобы было видно, когда и что записывают патчи;
+         нижней шкалы нет — порядок показывают номера, линия над шагом и раскрытый текущий шаг.
+         Сцена закреплена на время прокрутки (js/howto.js); фон проходит через ночь, кадры сменяются шторкой.
+         Технологическая модель (рабочая, для будущего рассказа о слоях патча) — README, «Секция 03». -->
+    <section class="howto" id="kak-polzovatsya" aria-labelledby="howto-title" data-howto data-header-theme="light">
+      <div class="howto__stage grid" data-howto-stage>
+        <h2 class="howto__title" id="howto-title">Закрепите перед сном. <br>Посмотрите утром.</h2>
+
+        <ol class="howto__steps" data-howto-steps>
+          <li class="howto__step" data-howto-step="0">
+            <p class="howto__meta"><span>01</span><span>Перед сном</span></p>
+            <h3 class="howto__name">Закрепите патчи</h3>
+            <div class="howto__more"><p class="howto__text">Достаньте патчи из&nbsp;кейса и&nbsp;закрепите на&nbsp;висках, по&nbsp;одному с&nbsp;каждой стороны. От&nbsp;контакта с&nbsp;кожей они включаются сами.</p></div>
+            <span class="howto__bar" aria-hidden="true"><span></span></span>
+          </li>
+          <li class="howto__step" data-howto-step="1">
+            <p class="howto__meta"><span>02</span><span>Засыпание</span></p>
+            <h3 class="howto__name">Засыпайте как обычно</h3>
+            <div class="howto__more"><p class="howto__text">Пока сон неглубокий, патчи ничего не&nbsp;записывают. Они следят за&nbsp;движением глаз и&nbsp;ритмом мозга и&nbsp;ждут начала быстрого сна.</p></div>
+            <span class="howto__bar" aria-hidden="true"><span></span></span>
+          </li>
+          <li class="howto__step" data-howto-step="2">
+            <p class="howto__meta"><span>03</span><span>Быстрый сон</span></p>
+            <h3 class="howto__name">Патчи записывают сон</h3>
+            <div class="howto__more"><p class="howto__text">Несколько раз за&nbsp;ночь наступает быстрый сон, или REM&#8209;фаза. Глаза под веками двигаются, и&nbsp;в&nbsp;это время снятся самые яркие сны. Патчи считывают сигналы мозга, из&nbsp;которых складываются образы и&nbsp;звуки. В&nbsp;сюжет сна они не&nbsp;вмешиваются, поэтому он&nbsp;остаётся вашим.</p></div>
+            <span class="howto__bar" aria-hidden="true"><span></span></span>
+          </li>
+          <li class="howto__step" data-howto-step="3">
+            <p class="howto__meta"><span>04</span><span>Утром</span></p>
+            <h3 class="howto__name">Откройте приложение</h3>
+            <div class="howto__more"><p class="howto__text">Уберите патчи в&nbsp;кейс. Пока они заряжаются, записи ночи переходят на&nbsp;телефон, и&nbsp;приложение собирает из&nbsp;них видео со&nbsp;звуком. Смотреть его или нет, решаете вы.</p></div>
+            <span class="howto__bar" aria-hidden="true"><span></span></span>
+          </li>
+        </ol>
+
+        <!-- Один контейнер, три кадра: кейс, спящий человек (этапы 02 и 03), телефон.
+             Каждый кадр — заменяемый <figure>: замените <img>/<picture> или поставьте <video>.
+             Без файла кадр показывает подпись data-placeholder (класс .is-placeholder) с теми же пропорциями. -->
+        <div class="howto__media" data-howto-media>
+          <!-- Фотография wear-patch (media/wear-patch.png, обновлена 22.12.2026 → файлы wear-patch-v2-*, без цветокоррекции): девушка закрепляет патч на виске,
+               второй берёт из кейса. Обрезка cover: data-cover — точка, которая стоит в центре кадра (доли ширины и высоты),
+               края картинки в кадр не заходят. Точка — центр области «лицо, обе руки, кейс» (0,13–0,71 × 0,17–0,85),
+               поэтому всё нужное остаётся в кадре от пропорций 0,7 (низкие окна) до 1,5 (телефон) (js/howto.js). -->
+          <figure class="howto__layer howto__layer--evening" data-howto-layer="0" data-placeholder="Вечер · патч прикладывают к виску (фото или видео)">
+            <div class="howto__cam" data-howto-cam data-cover="0.42 0.51">
+              <picture>
+                <source type="image/webp" srcset="assets/img/howto/wear-patch-v2-1200.webp 1200w, assets/img/howto/wear-patch-v2-1800.webp 1800w" sizes="(min-width: 1024px) 54vw, 100vw">
+                <img src="assets/img/howto/wear-patch-v2-1200.jpg" srcset="assets/img/howto/wear-patch-v2-1200.jpg 1200w, assets/img/howto/wear-patch-v2-1800.jpg 1800w" sizes="(min-width: 1024px) 54vw, 100vw"
+                     width="1800" height="1800" alt="Девушка сидит на кровати и закрепляет патч на виске, второй патч берёт из открытого кейса на тумбочке" decoding="async" loading="lazy">
+              </picture>
+            </div>
+          </figure>
+          <!-- Ночь, этапы 02 и 03: одна фотография (image-patch, высокое разрешение) и одна камера.
+               На этапе 02 — общий план, на этапе 03 камера непрерывно наезжает на патч; прокрутка назад отдаляет тот же кадр.
+               Цвет файла приведён к прежнему ночному кадру (hero-poster): средний тон и контраст по каналам; затемнение ночи — общий
+               CSS-фильтр (--n), одинаковый для обоих этапов.
+               data-focus — центр патча на кадре (доли ширины и высоты), data-focus-r — радиус патча (доля ширины кадра).
+               Оверлей чтения — SVG в координатах фотографии (viewBox = размер исходного файла 3052 × 2048),
+               масштабируется вместе с ней и не съезжает с патча. -->
+          <figure class="howto__layer howto__layer--night" data-howto-layer="1" data-placeholder="Ночь · спящий человек с патчем на виске">
+            <div class="howto__cam" data-howto-cam data-focus="0.6058 0.3433" data-focus-r="0.0655">
+              <picture>
+                <source type="image/webp" srcset="assets/img/howto/night-patch-1600.webp 1600w, assets/img/howto/night-patch-2400.webp 2400w, assets/img/howto/night-patch-3052.webp 3052w" sizes="(min-width: 1024px) 80vw, 160vw">
+                <img src="assets/img/howto/night-patch-1600.jpg" width="3052" height="2048" alt="Спящая девушка с патчем на виске" decoding="async" loading="lazy">
+              </picture>
+              <svg class="howto__read" viewBox="0 0 3052 2048" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <!-- Кольца по контуру патча на крупном плане: эллипс с центром (1849, 703), наклон 40°, сжатие 0,70 (перспектива).
+                     Внешнее кольцо (r 242) охватывает весь патч с небольшим запасом, внутренние — в той же пропорции (173, 107).
+                     Огни идут по кольцам и по очереди загораются от внешнего кольца к центру: сигнал собирается внутрь. -->
+                <g transform="translate(1849 703) rotate(40) scale(1 0.70)">
+                  <circle class="howto__track" r="242" pathLength="100"/>
+                  <circle class="howto__track" r="173" pathLength="100"/>
+                  <circle class="howto__track" r="107" pathLength="100"/>
+                  <circle class="howto__arc howto__arc--1" r="242" pathLength="100"/>
+                  <circle class="howto__arc howto__arc--2" r="173" pathLength="100"/>
+                  <circle class="howto__arc howto__arc--3" r="107" pathLength="100"/>
+                  <circle class="howto__core" cx="-2" cy="-32" r="7"/>
+                </g>
+              </svg>
+            </div>
+            <!-- Состояние патча на этапах 02 и 03: ожидание быстрого сна → запись. Дублирует текст шага, поэтому скрыто от скринридера -->
+            <p class="howto__sensor" data-howto-sensor aria-hidden="true">
+              <span class="howto__sensor-state status" data-sensor="wait">Неглубокий сон · ожидание</span>
+              <span class="howto__sensor-state status" data-sensor="rec">Быстрый сон · запись</span>
+            </p>
+          </figure>
+          <figure class="howto__layer howto__layer--morning" data-howto-layer="2" data-placeholder="Утро · телефон с новой записью в библиотеке">
+            <div class="howto__device" data-howto-device>
+              <img class="howto__phone" src="assets/img/demo/iphone-dreams-725.webp" width="725" height="1496" alt="Приложение: новая запись «Рыбы в оранжерее» готова к просмотру" decoding="async" loading="lazy">
+            </div>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Секция 04 «Созданы для сна» (раскадровка 241:274): почему с патчами удобно спать всю ночь.
+         История из трёх шагов: свойство устройства → патч на подушке → кожа под патчем (23.12.2026: шаг «Держатся до утра» убран, он раскрыт в FAQ).
+         Десктоп: заголовок и вводная фраза на фоне страницы; кадр раскрывается на всю ширину под ними (текст на кадр
+         не ложится), затем сжимается в блок 4:3 (колонки 1–7); справа (колонки 9–12), под вводной фразой и с тем же левым краем, список шагов:
+         раскрыт текущий, кадр слева меняется вместе с ним.
+         Узкие экраны: кадр закреплён сверху, шаги прокручиваются под ним, кадр меняется по шагу у середины экрана.
+         Материал и устройство — в секции 05, здесь только ощущения во время сна. Скрипт — js/media-morph.js. -->
+    <section class="comfort" id="sozdany-dlya-sna" aria-labelledby="comfort-title" data-header-theme="light">
+      <div class="morph" data-morph>
+        <div class="morph__pin">
+          <div class="morph__layout grid">
+            <h2 class="comfort__title g" id="comfort-title" data-morph-head style="--n:7; --n-md:8">Созданы для&nbsp;сна</h2>
+            <p class="comfort__lead g" data-morph-head style="--s:8; --n:5; --s-md:1; --n-md:6">Патчи почти не&nbsp;ощущаются на&nbsp;коже, поэтому спать с&nbsp;ними можно как обычно.</p>
+
+            <!-- Кадры шагов: один контейнер, слой на шаг ([data-morph-layer] = номер шага).
+                 Слой — заменяемый кадр: внутри <picture>, <img> или <video muted playsinline loop>.
+                 Пустой слой показывает серый временный кадр с описанием нужной сцены (data-scene).
+                 data-future — что снять или отрендерить вместо текущего временного кадра. -->
+            <div class="morph__slot g" data-morph-slot data-handoff-edge style="--n:6; --n-md:8; --n-sm:4">
+              <div class="media" data-morph-media data-aspect="1.7778">
+                <figure class="media__layer" data-morph-layer="0"
+                        data-scene="Патч в руке сгибается и снова распрямляется"
+                        data-future="Видео: патч сгибается в пальцах, затем камера ведёт его к виску (начало общего ролика секции)">
+                  <picture>
+                    <source type="image/avif" srcset="assets/img/comfort/patch-flex-960.avif 960w, assets/img/comfort/patch-flex-1600.avif 1600w, assets/img/comfort/patch-flex-2400.avif 2400w" sizes="100vw">
+                    <source type="image/webp" srcset="assets/img/comfort/patch-flex-960.webp 960w, assets/img/comfort/patch-flex-1600.webp 1600w, assets/img/comfort/patch-flex-2400.webp 2400w" sizes="100vw">
+                    <img src="assets/img/comfort/patch-flex-1600.jpg" width="2400" height="1350" alt="Патч изогнут волной: тонкая гибкая мембрана" decoding="async">
+                  </picture>
+                </figure>
+                <figure class="media__layer" data-morph-layer="1"
+                        data-scene="Девушка спит на боку, висок с патчем прижат к подушке"
+                        data-future="Видео: патч на виске, камера переходит к девушке, которая ложится на бок и прижимается щекой к подушке">
+                  <!-- рендер image-patch — тот же файл, что в секции 03 (assets/img/howto), без колец -->
+                  <picture>
+                    <source type="image/webp" srcset="assets/img/howto/night-patch-1600.webp 1600w, assets/img/howto/night-patch-2400.webp 2400w" sizes="(min-width: 1024px) 60vw, 100vw">
+                    <img src="assets/img/howto/night-patch-1600.jpg" width="3052" height="2048" alt="Девушка спит на боку, патч на виске" decoding="async" loading="lazy">
+                  </picture>
+                </figure>
+                <figure class="media__layer" data-morph-layer="2">
+                  <!-- Финальный макрорендер (Blender, skin_macro_v02_final_2560.png, 23.12.2026): край патча на коже
+                       и микроотверстия. Цвет рендера сохранён, файлы — только уменьшенные копии без коррекции. -->
+                  <picture>
+                    <source type="image/webp" srcset="assets/img/comfort/skin-macro-960.webp 960w, assets/img/comfort/skin-macro-1600.webp 1600w, assets/img/comfort/skin-macro-2560.webp 2560w" sizes="(min-width: 1024px) 100vw, 100vw">
+                    <img src="assets/img/comfort/skin-macro-1600.jpg" width="2560" height="1440" alt="Патч на коже крупным планом: край мембраны прилегает к коже, видны микроотверстия" decoding="async" loading="lazy">
+                  </picture>
+                </figure>
+              </div>
+            </div>
+
+            <!-- Шаги истории. Текущий раскрыт, остальные свёрнуты до номера и заголовка; ни один не исчезает -->
+            <ol class="morph__text benefits g" data-morph-text data-handoff-edge style="--s:8; --n:5; --s-md:1; --n-md:8; --n-sm:4">
+              <li class="benefit" data-step="0">
+                <h3 class="benefit__title"><span class="benefit__num">01</span><span>Мембрана толщиной 0,3&nbsp;мм</span></h3>
+                <div class="benefit__more"><p class="benefit__text">Она тонкая, как три листа бумаги, и&nbsp;мягко гнётся по&nbsp;изгибу виска.</p></div>
+              </li>
+              <li class="benefit" data-step="1">
+                <h3 class="benefit__title"><span class="benefit__num">02</span><span>Не&nbsp;мешают лежать на&nbsp;боку</span></h3>
+                <div class="benefit__more"><p class="benefit__text">Подушка прижимает патч к&nbsp;виску, но&nbsp;внутри нет жёстких выступов, которые могли&nbsp;бы давить.</p></div>
+              </li>
+              <li class="benefit" data-step="2">
+                <h3 class="benefit__title"><span class="benefit__num">03</span><span>Кожа под ними дышит</span></h3>
+                <div class="benefit__more"><p class="benefit__text">Через микроотверстия проходят воздух и&nbsp;влага, поэтому под патчами не&nbsp;становится жарко.</p></div>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ЭКСПЕРИМЕНТ: секция 05 «Как устроен патч». Ролик из Blender, время которого ведёт прокрутка:
+         цельный патч, разбор на четыре слоя, затем камера по очереди рассматривает каждый слой,
+         а слева в это время его номер, название и назначение (js/anatomy.js). Тексты рабочие. -->
+    <section class="anatomy" id="ustroystvo" aria-labelledby="anatomy-title" data-anatomy data-header-theme="light">
+      <div class="anatomy__stage grid" data-anatomy-stage>
+        <!-- Продолжение кадра на весь экран (canvas, position: fixed) внутри сцены. Скрипт рисует текущий кадр ролика
+             там, где стоит видео, вытягивает его крайние строки и столбцы до краёв окна и размывает: поля над роликом
+             и под ним (хедер, телефоны, вход и выход секции) — тот же рендер, шва нет. На выходе гаснет вместе со сценой. -->
+        <canvas class="anatomy__veil" data-anatomy-veil aria-hidden="true"></canvas>
+        <!-- Ролик pxa_anatomy_v01 из Blender (16:9, 360 кадров, 12 с): цельный патч → разбор → камера проходит слои 01–04.
+             Время ролика ведёт прокрутка (js/anatomy.js, карта «доля прокрутки → время»). Источник выбирает скрипт:
+             anatomy-1920.mp4 на десктопе, anatomy-1280.mp4 на экранах уже 1024 px. Постер — первый кадр.
+             Ролик на всю сцену, без масок: масштаб — наименьший, при котором он закрывает окно под хедером.
+             Номера 01–04 стоят на кромках слоёв, пока патч разобран (координаты из pxa_anatomy_v01_timing.md). -->
+        <div class="anatomy__media" data-anatomy-media aria-hidden="true">
+          <video class="anatomy__video" data-anatomy-video muted playsinline preload="auto"
+                 poster="assets/img/anatomy/poster-a-1920.jpg" width="1920" height="1080"
+                 data-src-wide="assets/video/anatomy/anatomy-1920.mp4"
+                 data-src-narrow="assets/video/anatomy/anatomy-1280.mp4"></video>
+          <!-- Статичный разобранный вид: для уменьшения движения и без скриптов -->
+          <picture class="anatomy__still">
+            <source type="image/webp" srcset="assets/img/anatomy/poster-c-1280.webp 1280w, assets/img/anatomy/poster-c-1920.webp 1920w" sizes="(min-width: 1024px) 66vw, 100vw">
+            <img src="assets/img/anatomy/poster-c-1280.jpg" srcset="assets/img/anatomy/poster-c-1280.jpg 1280w, assets/img/anatomy/poster-c-1920.jpg 1920w" sizes="(min-width: 1024px) 66vw, 100vw" width="1920" height="1080" alt="" loading="lazy" decoding="async">
+          </picture>
+          <span class="anatomy__badge" data-anchor="0.728 0.243">01</span>
+          <span class="anatomy__badge" data-anchor="0.691 0.382">02</span>
+          <span class="anatomy__badge" data-anchor="0.687 0.592">03</span>
+          <span class="anatomy__badge" data-anchor="0.716 0.732">04</span>
+        </div>
+
+        <div class="anatomy__copy">
+          <h2 class="anatomy__title" id="anatomy-title">Как устроен патч</h2>
+          <!-- Один текстовый слот: сначала вводная фраза и перечень слоёв, на крупных планах — пояснение текущего слоя.
+               Все блоки лежат в одной ячейке, поэтому высота слота постоянная и текст не прыгает. -->
+          <div class="anatomy__slot" data-anatomy-slot>
+            <div class="anatomy__intro" data-anatomy-intro>
+              <p class="anatomy__lead">Электроника лежит между двумя мембранами из&nbsp;силикона. Нижняя схема считывает сигналы с&nbsp;кожи, верхняя распознаёт быстрый сон и&nbsp;хранит записанное до&nbsp;утра. Вместе четыре слоя занимают 0,3&nbsp;мм.</p>
+              <ol class="anatomy__index" aria-hidden="true">
+                <li><span>01</span>Защитная мембрана</li>
+                <li><span>02</span>Распознавание и&nbsp;память</li>
+                <li><span>03</span>Датчики сигналов</li>
+                <li><span>04</span>Мембрана у&nbsp;кожи</li>
+              </ol>
+            </div>
+            <!-- Назначение слоёв — технологическая модель из README («Как устроен патч»). Порядок сверху вниз, 04 прилегает к виску. -->
+            <ol class="anatomy__layers" aria-label="Слои патча сверху вниз">
+              <li class="anatomy__card" data-layer="0">
+                <p class="anatomy__num">01<span> / 04</span></p>
+                <h3 class="anatomy__name">Защитная мембрана</h3>
+                <p class="anatomy__text">Закрывает электронику от&nbsp;пота, влаги и&nbsp;давления подушки. Поверхность гладкая и&nbsp;без швов, поэтому патч не&nbsp;цепляется за&nbsp;наволочку.</p>
+              </li>
+              <li class="anatomy__card" data-layer="1">
+                <p class="anatomy__num">02<span> / 04</span></p>
+                <h3 class="anatomy__name">Распознавание и&nbsp;память</h3>
+                <p class="anatomy__text">Микросхема в&nbsp;центре следит за&nbsp;сигналами датчиков и&nbsp;начинает запись, когда наступает быстрый сон. Фрагменты ночи хранятся в&nbsp;её&nbsp;памяти до&nbsp;утра. Дорожки по&nbsp;краю служат антенной, через неё патч заряжается в&nbsp;кейсе и&nbsp;передаёт записи на&nbsp;телефон.</p>
+              </li>
+              <li class="anatomy__card" data-layer="2">
+                <p class="anatomy__num">03<span> / 04</span></p>
+                <h3 class="anatomy__name">Датчики сигналов</h3>
+                <p class="anatomy__text">Тонкие электроды по&nbsp;всей площади патча улавливают движение глаз и&nbsp;электрическую активность мозга. В&nbsp;быстром сне они считывают сигналы, из&nbsp;которых складываются образы и&nbsp;звуки. Сюжет сна датчики не&nbsp;меняют.</p>
+              </li>
+              <li class="anatomy__card" data-layer="3">
+                <p class="anatomy__num">04<span> / 04</span></p>
+                <h3 class="anatomy__name">Мембрана у&nbsp;кожи</h3>
+                <p class="anatomy__text">Мягкий силикон прилегает к&nbsp;виску. Когда он касается кожи, патч включается, и&nbsp;датчики начинают принимать сигналы сквозь мембрану. Микроотверстия в&nbsp;ней пропускают воздух и&nbsp;влагу.</p>
+              </li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- Рамка по сетке. На узких экранах — место ролика между заголовком и текстом. Сама ничего не рисует. -->
+        <div class="anatomy__area" data-anatomy-area aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <!-- ЭКСПЕРИМЕНТ: секции 06–07 одной сценой «Сны, которые остаются» (Job Stories, 01_audience.md).
+         Раздел отвечает на вопрос «почему мне захочется сохранять сны», а не показывает библиотеку приложения
+         (она уже в секции 02). Заголовок карточки — одна из четырёх ценностей записи (у каждой своё построение),
+         текст — узнаваемая ситуация и что даёт запись.
+         Порядок: 02 «Проблема воспоминания», 01 «Сохранить ощущения», 03 «Эмоционально значимые сны»,
+         04 «Поделиться с другими». Карточки не открывают плеер и не похожи на записи: без номеров снов
+         и длительности, чтобы раздел не читался как каталог снов на выбор.
+         Истории переключает карусель (js/library.js): автопоказ, кнопки назад / вперёд / пауза, горизонтальный жест
+         трекпада и свайп. Вертикальная прокрутка страницы свободна.
+         Появление при входе из 05 — js/seq-reveal.js ([data-seq-scope], [data-seq]).
+         Кадры: есть только у ситуации «яркий сон» (кадр сна из секции 02). Для остальных — заглушка
+         с описанием будущего кадра (data-frame-brief). Чтобы поставить кадр: замените содержимое .record__media
+         на <picture> или <img>, пропорции 4:3, и снимите класс is-placeholder. -->
+    <section class="library" id="biblioteka" aria-labelledby="library-title" data-library data-seq-scope data-header-theme="light">
+      <div class="library__stage grid" data-library-stage>
+        <h2 class="library__title" id="library-title" data-seq>Сны, которые остаются</h2>
+        <div class="library__aside">
+          <p class="library__lead" data-seq>Одни сны забываются сразу, другие остаются с&nbsp;нами надолго. Dreamrec сохраняет и&nbsp;те и&nbsp;другие, не&nbsp;вмешиваясь в&nbsp;их сюжет.</p>
+          <!-- Строка управления (22.12.2026, ночь): линия прогресса на всё свободное место и три кнопки карусели
+               справа, по правому краю сетки; счётчик «01 / 04» убран, номера остались над карточками.
+               С 23.12.2026 автопоказа нет: только стрелки «назад» и «вперёд» (кнопка Play/Pause удалена) -->
+          <div class="library__progress" role="group" aria-label="Показ историй" data-seq>
+            <span class="library__bar" aria-hidden="true"><span data-library-fill></span></span>
+            <div class="library__controls" data-library-controls>
+              <span class="library__arrows">
+                <button class="media-btn" type="button" aria-label="Предыдущая история" aria-controls="library-rail" data-library-prev>
+                  <svg class="icon library__ico-prev" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+                </button>
+                <button class="media-btn" type="button" aria-label="Следующая история" aria-controls="library-rail" data-library-next>
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+                </button>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="library__subtitle" id="scenarios-title" data-seq>Четыре разных утра</h3>
+
+        <div class="library__viewport" data-library-viewport>
+          <!-- Кадры ситуаций (22.12.2026): в каждой карточке два наложенных кадра с одинаковым кадрированием —
+               «до» (воспоминание потеряно или неполно) и «после» (сон сохранён в записи). Когда карточка становится
+               активной, второй кадр проявляется поверх первого (crossfade 900 мс), при уходе — гаснет обратно
+               (js/library.js, класс .is-on; css/library.css). Оригиналы — media/0X.1-job-story.png и 0X.2-job-story.png. -->
+          <!-- Карусель v3 (23.12.2026): лента лежит в нативном горизонтальном прокручиваемом окне.
+               Десктоп: .library__track задаёт длину прокрутки (по шагу ленты на историю), .library__sticky держит
+               ленту на месте (position: sticky), а сдвиг и размеры карточек считаются из scrollLeft (js/library.js).
+               Узкие экраны: обёртки нейтральны, лента прокручивается сама. Точки привязки — [data-library-snap]. -->
+          <div class="library__track" data-library-track>
+            <div class="library__sticky">
+              <ol class="library__rail" id="library-rail" data-library-rail aria-labelledby="scenarios-title">
+
+                <!-- Job Story 02 · Проблема воспоминания -->
+                <li class="record" data-rec data-seq>
+                  <article class="record__body" aria-labelledby="why-1">
+                    <span class="record__meta" aria-hidden="true"><span class="record__no">01</span></span>
+                    <span class="record__media" data-rec-media>
+                      <picture class="record__frame record__frame--a">
+                        <source type="image/webp" srcset="assets/img/dreams/story-01-1-800.webp 800w, assets/img/dreams/story-01-1-1400.webp 1400w" sizes="(min-width: 1024px) 34vw, 80vw">
+                        <img src="assets/img/dreams/story-01-1-1400.jpg" width="1400" height="1006" alt="" decoding="async" loading="lazy">
+                      </picture>
+                      <picture class="record__frame record__frame--b">
+                        <source type="image/webp" srcset="assets/img/dreams/story-01-2-800.webp 800w, assets/img/dreams/story-01-2-1400.webp 1400w" sizes="(min-width: 1024px) 34vw, 80vw">
+                        <img src="assets/img/dreams/story-01-2-1400.jpg" width="1400" height="1006" alt="Кадр сна: человек стоит в ночной спальне, пол залит водой, за открытым окном море и луна" decoding="async" loading="lazy">
+                      </picture>
+                    </span>
+                    <h4 class="record__title" id="why-1">Даже если утром ничего не&nbsp;помните</h4>
+                    <p class="record__text">Запись покажет, что вам снилось на&nbsp;самом деле. Иногда там находятся образы и&nbsp;чувства, о&nbsp;которых вы бы&nbsp;так и&nbsp;не&nbsp;узнали.</p>
+                  </article>
+                </li>
+                <!-- Job Story 01 · Желание сохранить ощущения -->
+                <li class="record" data-rec data-seq>
+                  <article class="record__body" aria-labelledby="why-2">
+                    <span class="record__meta" aria-hidden="true"><span class="record__no">02</span></span>
+                    <span class="record__media" data-rec-media>
+                      <picture class="record__frame record__frame--a">
+                        <source type="image/webp" srcset="assets/img/dreams/story-02-1-800.webp 800w, assets/img/dreams/story-02-1-1400.webp 1400w" sizes="(min-width: 1024px) 34vw, 80vw">
+                        <img src="assets/img/dreams/story-02-1-1400.jpg" width="1400" height="1006" alt="" decoding="async" loading="lazy">
+                      </picture>
+                      <picture class="record__frame record__frame--b">
+                        <source type="image/webp" srcset="assets/img/dreams/story-02-2-800.webp 800w, assets/img/dreams/story-02-2-1400.webp 1400w" sizes="(min-width: 1024px) 34vw, 80vw">
+                        <img src="assets/img/dreams/story-02-2-1400.jpg" width="1400" height="1006" alt="Кадр сна: девушка в белом платье в оранжерее, в воздухе среди растений плавают золотые рыбы" decoding="async" loading="lazy">
+                      </picture>
+                    </span>
+                    <h4 class="record__title" id="why-2">Впечатления во&nbsp;всех деталях</h4>
+                    <p class="record__text">Сюжет, цвета и&nbsp;звуки останутся в&nbsp;записи. К ним можно вернуться вечером или через год и&nbsp;пережить сон ещё раз.</p>
+                  </article>
+                </li>
+                <!-- Job Story 03 · Эмоционально значимые сны -->
+                <li class="record" data-rec data-seq>
+                  <article class="record__body" aria-labelledby="why-3">
+                    <span class="record__meta" aria-hidden="true"><span class="record__no">03</span></span>
+                    <span class="record__media" data-rec-media>
+                      <picture class="record__frame record__frame--a">
+                        <source type="image/webp" srcset="assets/img/dreams/story-03-1-800.webp 800w, assets/img/dreams/story-03-1-1400.webp 1400w" sizes="(min-width: 1024px) 34vw, 80vw">
+                        <img src="assets/img/dreams/story-03-1-1400.jpg" width="1400" height="1006" alt="" decoding="async" loading="lazy">
+                      </picture>
+                      <picture class="record__frame record__frame--b">
+                        <source type="image/webp" srcset="assets/img/dreams/story-03-2-800.webp 800w, assets/img/dreams/story-03-2-1400.webp 1400w" sizes="(min-width: 1024px) 34vw, 80vw">
+                        <img src="assets/img/dreams/story-03-2-1400.jpg" width="1400" height="1006" alt="Кадр сна: девушка и бабушка держатся за руки за столом на веранде старого дома" decoding="async" loading="lazy">
+                      </picture>
+                    </span>
+                    <h4 class="record__title" id="why-3">Дорогие люди и&nbsp;родные места</h4>
+                    <p class="record__text">Бабушкин дом, старый двор, человек, по&nbsp;которому вы скучаете. Такой сон можно сохранить и&nbsp;снова увидеть, когда захочется.</p>
+                  </article>
+                </li>
+                <!-- Job Story 04 · Желание поделиться с другими -->
+                <li class="record" data-rec data-seq>
+                  <article class="record__body" aria-labelledby="why-4">
+                    <span class="record__meta" aria-hidden="true"><span class="record__no">04</span></span>
+                    <span class="record__media" data-rec-media>
+                      <picture class="record__frame record__frame--a">
+                        <source type="image/webp" srcset="assets/img/dreams/story-04-1-800.webp 800w, assets/img/dreams/story-04-1-1400.webp 1400w" sizes="(min-width: 1024px) 34vw, 80vw">
+                        <img src="assets/img/dreams/story-04-1-1400.jpg" width="1400" height="1006" alt="" decoding="async" loading="lazy">
+                      </picture>
+                      <picture class="record__frame record__frame--b">
+                        <source type="image/webp" srcset="assets/img/dreams/story-04-2-800.webp 800w, assets/img/dreams/story-04-2-1400.webp 1400w" sizes="(min-width: 1024px) 34vw, 80vw">
+                        <img src="assets/img/dreams/story-04-2-1400.jpg" width="1400" height="1006" alt="Две подруги лежат на кровати, смеются и вместе смотрят запись сна на телефоне" decoding="async" loading="lazy">
+                      </picture>
+                    </span>
+                    <h4 class="record__title" id="why-4">Истории, которыми хочется поделиться</h4>
+                    <p class="record__text">В пересказе теряется половина. Запись можно показать близкому человеку и&nbsp;вместе обсудить, что вы пережили этой ночью.</p>
+                  </article>
+                </li>
+              </ol>
+            </div>
+          </div>
+        </div>
+
+        <!-- Управление каруселью (js/library.js): назад, вперёд, пауза / продолжение автопоказа.
+             Круглые кнопки .media-btn — те же, что у автопоказа приложения в 02. -->
+      </div>
+    </section>
+
+    <!-- 08 · Комплект (эксперимент). Три самостоятельные карточки: патчи, кейс, приложение — у каждой своё
+         крупное медиа (5:4), номер, название и одна-две фразы о роли в системе. Технических характеристик здесь нет:
+         они в секциях 04–05 и в FAQ. Над карточками — заголовок и связка «ночью патчи → днём кейс → приложение».
+         Десктоп: три карточки в ряд по 4 колонки; уже 1024 px — столбиком.
+         Появление — js/seq-reveal.js: заголовок и текст, затем карточки по очереди (у каждой свой диапазон
+         в css/kit.css), обратимо при прокрутке вверх. Стили — css/kit.css.
+         Медиа: патчи — рендер patch_v10_hero_main, кейс — product_shot_01_slightly_open_medium_glow
+         (кадры 5:4 из 16:9, assets/img/kit/), приложение — экран библиотеки из секции 03 на подложке
+         (data-frame-brief — какой кадр нужен вместо него). -->
+    <section class="kit" id="komplekt" aria-labelledby="kit-title" data-header-theme="light">
+      <div class="kit__head grid" data-seq-scope>
+        <h2 class="kit__title" id="kit-title" data-seq>Что входит в&nbsp;комплект</h2>
+        <div class="kit__aside">
+          <p class="kit__lead" data-seq>Ночью сон записывают патчи, днём они заряжаются в&nbsp;кейсе, а&nbsp;записи хранятся в&nbsp;приложении на&nbsp;телефоне.</p>
+          <a class="link-mono link-mono--underlined kit__link" href="#kupit" data-pending="Купить" data-seq><span>Цена и&nbsp;заказ</span><svg class="icon" data-dir="down" aria-hidden="true"><use href="#i-arrow-down"/></svg></a>
+        </div>
+      </div>
+
+      <ol class="kit__cards grid" aria-label="Состав комплекта">
+        <li class="kit__card" data-seq-scope>
+          <span class="kit__media" data-seq>
+            <picture>
+              <source type="image/webp" srcset="assets/img/kit/kit-patches-1000.webp 1000w, assets/img/kit/kit-patches-1500.webp 1500w" sizes="(min-width: 1024px) 31vw, 92vw">
+              <img src="assets/img/kit/kit-patches-1000.jpg" srcset="assets/img/kit/kit-patches-1000.jpg 1000w, assets/img/kit/kit-patches-1500.jpg 1500w" sizes="(min-width: 1024px) 31vw, 92vw"
+                   width="1500" height="1200" alt="Два сенсорных патча: тонкие полупрозрачные мембраны со схемой внутри" loading="lazy" decoding="async">
+            </picture>
+          </span>
+          <div class="kit__body" data-seq>
+            <span class="kit__no" aria-hidden="true">01</span>
+            <h3 class="kit__name">Два сенсорных патча</h3>
+            <p class="kit__text">Записывают сон. Вечером их&nbsp;закрепляют на&nbsp;висках, по&nbsp;одному с&nbsp;каждой стороны, а&nbsp;утром убирают в&nbsp;кейс.</p>
+          </div>
+        </li>
+        <li class="kit__card" data-seq-scope>
+          <span class="kit__media" data-seq>
+            <picture>
+              <source type="image/webp" srcset="assets/img/kit/kit-case-1000.webp 1000w, assets/img/kit/kit-case-1500.webp 1500w" sizes="(min-width: 1024px) 31vw, 92vw">
+              <img src="assets/img/kit/kit-case-1000.jpg" srcset="assets/img/kit/kit-case-1000.jpg 1000w, assets/img/kit/kit-case-1500.jpg 1500w" sizes="(min-width: 1024px) 31vw, 92vw"
+                   width="1500" height="1200" alt="Приоткрытый зарядный кейс, внутри два патча на светящихся зарядных площадках" loading="lazy" decoding="async">
+            </picture>
+          </span>
+          <div class="kit__body" data-seq>
+            <span class="kit__no" aria-hidden="true">02</span>
+            <h3 class="kit__name">Зарядный кейс</h3>
+            <p class="kit__text">Хранит патчи днём и&nbsp;заряжает их. Пока они лежат в&nbsp;кейсе, записи ночи переходят на&nbsp;телефон.</p>
+          </div>
+        </li>
+        <li class="kit__card" data-seq-scope>
+          <span class="kit__media kit__media--app" data-seq data-frame-brief="Рука держит телефон над кроватью утром, на экране библиотека снов. Светлый кадр в тон рендерам кейса и патчей, телефон по центру, 5:4">
+            <img src="assets/img/demo/iphone-dreams-725.webp" width="725" height="1496" alt="Приложение: библиотека снов, новая запись «Рыбы в оранжерее» готова к просмотру" loading="lazy" decoding="async">
+          </span>
+          <div class="kit__body" data-seq>
+            <span class="kit__no" aria-hidden="true">03</span>
+            <h3 class="kit__name">Мобильное приложение</h3>
+            <p class="kit__text">Здесь собирается библиотека ваших снов: у&nbsp;каждой записи есть дата и&nbsp;короткое описание. Открывать её&nbsp;или нет, решаете вы.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ЭКСПЕРИМЕНТ: секция 09 «Цена сохранённых снов». Немонетарная цена: в обмен на возможность записывать сны
+         человек отказывается от способности запоминать их самостоятельно.
+         Композиция в системе шапок 06–08, левая выключка, 12 колонок:
+           сверху — заголовок H1 (колонки 1–7) и вводный текст (9–12) по верхнему краю;
+           в центре — крупный кейс: медиаслой на всю ширину и высоту экрана под текстом (будущее фоновое видео);
+           снизу — три колонки по 4: «Вы получаете», «Вы отдаёте», кнопка «Оформить заказ» и «Подробнее об условиях».
+         В свёрнутом виде секция — один экран (на десктопе); раскрытые условия удлиняют её вниз.
+         Переход 08 → 09 — js/scroll-transition.js (data-sheet-over), появление — js/seq-reveal.js.
+         Стили — css/buy.css, поведение и окно заказа — js/buy.js. -->
+    <section class="buy" id="kupit" aria-labelledby="buy-title" data-buy data-sheet-over data-header-theme="dark">
+      <!-- Медиаслой: финальный рендер p09_v05 (media/p09_v05_final_2560.png, 2560 × 1440) — открытый кейс с двумя патчами
+           и световая дуга. Без цветокоррекции и затемнения. Размер и положение кадра считает js/buy.js так, чтобы дуга
+           (верхняя точка и боковые края) и кейс целиком стояли между шапкой и нижним рядом и в ширине окна;
+           края кадра мягко уходят в фон секции #05070C радиальной маской, которая дугу не задевает (css/buy.css).
+           Будущее видео встаёт сюда же: <video class="buy__still" data-buy-scrub muted playsinline preload="auto">
+           вместо <picture>; js/buy.js перематывает его по появлению секции (событие buy:progress). -->
+      <div class="buy__media" data-buy-media data-seq-scope>
+        <div class="buy__media-in" data-seq>
+          <picture class="buy__still">
+            <source type="image/webp" srcset="assets/img/buy/case-arc-1280.webp 1280w, assets/img/buy/case-arc-1920.webp 1920w, assets/img/buy/case-arc-2560.webp 2560w" sizes="(min-width: 1024px) 80vw, 130vw">
+            <img src="assets/img/buy/case-arc-1920.jpg" width="1920" height="1080" alt="Открытый зарядный кейс Dreamrec с двумя патчами внутри световой дуги на тёмном фоне" loading="lazy" decoding="async">
+          </picture>
+        </div>
+      </div>
+
+      <div class="buy__inner grid">
+        <div class="buy__head" data-seq-scope>
+          <h2 class="buy__title" id="buy-title" data-seq>Цена сохранённых снов</h2>
+          <p class="buy__lead" data-seq>Dreamrec не&nbsp;требует денежной оплаты.</p>
+        </div>
+
+        <!-- Место под кейс: высоту задаёт js/buy.js так, чтобы свёрнутая секция была ровно экраном (не меньше минимума);
+             раскрытые условия удлиняют секцию вниз, кейс и текст не сдвигаются -->
+        <div class="buy__gap" data-buy-gap aria-hidden="true"></div>
+
+        <div class="buy__bottom" data-seq-scope>
+          <!-- Два равнозначных блока обмена: по 4 колонки, одна иерархия, появляются одновременно -->
+          <dl class="buy__terms" data-seq>
+            <div class="buy__term">
+              <dt class="buy__term-label">Вы&nbsp;получаете</dt>
+              <dd class="buy__term-main">Личную библиотеку снов</dd>
+              <dd class="buy__term-text">Записи можно пересматривать в&nbsp;любое время.</dd>
+            </div>
+            <div class="buy__term">
+              <dt class="buy__term-label">Вы&nbsp;отдаёте</dt>
+              <dd class="buy__term-main">Способность запоминать сны</dd>
+              <dd class="buy__term-text">Без записи вы&nbsp;не&nbsp;вспомните, что вам снилось.</dd>
+            </div>
+          </dl>
+
+          <div class="buy__side">
+            <!-- Подробнее об условиях: над кнопкой; на десктопе условия раскрываются вверх привязанным поповером,
+                 где места не хватает — раскрываются в потоке, как в FAQ. Без JS условия открыты. -->
+            <div class="buy__more" data-seq data-buy-more>
+              <h3 class="buy__more-q">
+                <button class="buy__more-toggle" type="button" id="buy-more-btn" aria-expanded="false" aria-controls="buy-more-panel" data-buy-more-toggle>
+                  <span class="buy__more-text">Подробнее об&nbsp;условиях</span>
+                  <span class="faq__icon buy__more-icon" aria-hidden="true"></span>
+                </button>
+              </h3>
+              <div class="buy__more-panel" id="buy-more-panel" role="region" aria-labelledby="buy-more-btn">
+                <div class="buy__more-clip">
+                  <ul class="buy__more-list">
+                    <li>Если вы&nbsp;спали без патчей или запись не&nbsp;состоялась, вспомнить этот сон не&nbsp;получится.</li>
+                    <li>Ваши прежние воспоминания и&nbsp;способность запоминать события наяву сохраняются.</li>
+                    <li>Записи остаются в&nbsp;вашей личной библиотеке.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            <div class="buy__actions" data-seq>
+              <!-- Открывает окно заказа (js/buy.js): демонстрационный сценарий в три шага -->
+              <button class="btn btn--primary buy__cta" type="button" data-buy-cta aria-haspopup="dialog" aria-controls="buy-order">
+                <span class="btn__label">Оформить заказ</span>
+                <svg class="icon btn__icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- Окно заказа: демонстрационный сценарий в одном окне (учебный концепт). Шаги: 1 «Ваш заказ» → 2 «Условия обмена»
+           (согласие обязательно) → 3 «Доставка» (демо-поля) → «Заказ оформлен». Данные никуда не отправляются и не сохраняются:
+           форма не имеет адреса отправки, поля очищаются при закрытии окна. Денежной стоимости и платёжных данных нет.
+           Поведение — js/buy.js, стили — css/buy.css. -->
+      <dialog class="buyorder" data-theme="light" id="buy-order" aria-labelledby="buyorder-title" data-buy-order>
+        <div class="buyorder__head">
+          <button class="buyorder__back" type="button" data-buy-back hidden>
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            <span>Назад</span>
+          </button>
+          <p class="buyorder__kicker"><span class="buyorder__demo">Демонстрация</span><span class="buyorder__step" data-buy-step aria-live="polite">Шаг 1 из&nbsp;3</span></p>
+          <button class="buyorder__close" type="button" aria-label="Закрыть" data-buy-close>
+            <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
+        </div>
+        <div class="buyorder__progress" aria-hidden="true"><span data-buy-bar></span></div>
+
+        <div class="buyorder__body" data-buy-body>
+          <!-- Шаг 1 -->
+          <section class="buyorder__pane" data-pane="1" aria-labelledby="buyorder-title">
+            <h3 class="buyorder__title" id="buyorder-title" tabindex="-1">Ваш заказ</h3>
+            <div class="buyorder__item">
+              <span class="buyorder__thumb" aria-hidden="true">
+                <picture>
+                  <source type="image/webp" srcset="assets/img/buy/case-open-43-800.webp">
+                  <img src="assets/img/buy/case-open-43-800.jpg" width="800" height="600" alt="" loading="lazy" decoding="async">
+                </picture>
+              </span>
+              <span class="buyorder__desc">
+                <span class="buyorder__name">Dreamrec</span>
+                <span class="buyorder__kit">Два сенсорных патча, зарядный кейс и&nbsp;приложение</span>
+                <span class="buyorder__qty">1 комплект</span>
+              </span>
+            </div>
+            <div class="buyorder__actions">
+              <button class="btn btn--primary buyorder__next-btn" type="button" data-buy-go="2">
+                <span class="btn__label">К&nbsp;условиям обмена</span>
+                <svg class="icon btn__icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+              </button>
+            </div>
+          </section>
+
+          <!-- Шаг 2 -->
+          <section class="buyorder__pane" data-pane="2" aria-labelledby="buyorder-t2" hidden>
+            <h3 class="buyorder__title" id="buyorder-t2" tabindex="-1">Условия обмена</h3>
+            <p class="buyorder__main">Получая Dreamrec, вы&nbsp;отказываетесь от&nbsp;способности самостоятельно запоминать новые&nbsp;сны.</p>
+            <ul class="buyorder__terms">
+              <li>Сновидения, которые не&nbsp;были записаны, невозможно будет вспомнить.</li>
+              <li>Прежние воспоминания и&nbsp;дневная память сохраняются.</li>
+              <li>Записи остаются в&nbsp;вашей личной библиотеке.</li>
+            </ul>
+            <label class="buyorder__check">
+              <input type="checkbox" data-buy-agree>
+              <span class="buyorder__box" aria-hidden="true"></span>
+              <span>Я&nbsp;понимаю условия обмена и&nbsp;принимаю их.</span>
+            </label>
+            <div class="buyorder__actions">
+              <button class="btn btn--primary buyorder__next-btn" type="button" data-buy-go="3" disabled>
+                <span class="btn__label">К&nbsp;доставке</span>
+                <svg class="icon btn__icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+              </button>
+            </div>
+          </section>
+
+          <!-- Шаг 3: демо-поля. Без action и без отправки: «Подтвердить заказ» только проверяет заполнение -->
+          <section class="buyorder__pane" data-pane="3" aria-labelledby="buyorder-t3" hidden>
+            <h3 class="buyorder__title" id="buyorder-t3" tabindex="-1">Доставка</h3>
+            <p class="buyorder__note">Демонстрационная форма: данные никуда не&nbsp;отправляются и&nbsp;не&nbsp;сохраняются. Можно ввести любые тестовые значения.</p>
+            <form class="buyorder__form" data-buy-form novalidate autocomplete="off">
+              <div class="buyorder__field">
+                <label for="bo-name">Имя и&nbsp;фамилия</label>
+                <input id="bo-name" name="name" type="text" required aria-describedby="bo-name-err">
+                <p class="buyorder__err" id="bo-name-err" hidden>Укажите имя и&nbsp;фамилию.</p>
+              </div>
+              <div class="buyorder__field">
+                <label for="bo-email">Электронная почта</label>
+                <input id="bo-email" name="email" type="email" inputmode="email" required aria-describedby="bo-email-err">
+                <p class="buyorder__err" id="bo-email-err" hidden>Укажите почту в&nbsp;формате name@example.com.</p>
+              </div>
+              <div class="buyorder__field">
+                <label for="bo-addr">Адрес доставки</label>
+                <textarea id="bo-addr" name="address" rows="2" required aria-describedby="bo-addr-err"></textarea>
+                <p class="buyorder__err" id="bo-addr-err" hidden>Укажите адрес доставки.</p>
+              </div>
+              <button class="buyorder__fill" type="button" data-buy-fill>Заполнить тестовыми данными</button>
+              <div class="buyorder__actions">
+                <button class="btn btn--primary buyorder__next-btn" type="submit">
+                  <span class="btn__label">Подтвердить заказ</span>
+                  <svg class="icon btn__icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- Финал -->
+          <section class="buyorder__pane buyorder__pane--done" data-pane="4" aria-labelledby="buyorder-t4" hidden>
+            <span class="buyorder__done-mark" aria-hidden="true"></span>
+            <h3 class="buyorder__title" id="buyorder-t4" tabindex="-1">Заказ оформлен</h3>
+            <p class="buyorder__main">Вы&nbsp;завершили демонстрационный сценарий заказа Dreamrec.</p>
+            <div class="buyorder__actions">
+              <button class="btn btn--primary buyorder__next-btn" type="button" data-buy-finish>
+                <span class="btn__label">Вернуться на&nbsp;сайт</span>
+                <svg class="icon btn__icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+              </button>
+            </div>
+          </section>
+        </div>
+      </dialog>
+    </section>
+
+    <!-- ЭКСПЕРИМЕНТ: секция 10 «Часто задаваемые вопросы». Продолжение тёмной сцены покупки: тот же фон-ночь,
+         без подложки и границы; открыт не больше одного вопроса. Слева заголовок
+         (колонки 1–4), справа аккордеон (колонки 6–12). Вопросы — из раскадровки (блок 11) и опасений
+         аудитории; ответы — только из подтверждённых фактов базы знаний (00, 02, 04, 05). Первые три вопроса —
+         немонетарная цена (утверждённые условия секции 09: что отдаёте, сон без патчей, остальная память);
+         04–08 — патчи: удобство, чувствительная кожа, фиксация, прочность, уход (вопросы участников тестирования);
+         09–14 — записи и приложение; вопрос об удалении отвечает и на опасение снова увидеть неприятный сон. Стили — css/faq.css,
+         поведение — js/faq.js. Без JS все ответы открыты. -->
+    <section class="faq" id="faq" aria-labelledby="faq-title" data-faq data-header-theme="dark">
+      <div class="faq__inner grid" data-seq-scope>
+        <h2 class="faq__title" id="faq-title" data-seq>Часто задаваемые вопросы</h2>
+        <div class="faq__list">
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q1" aria-expanded="false" aria-controls="faq-a1" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">01</span>
+                <span class="faq__text">Что я&nbsp;отдаю в&nbsp;обмен на&nbsp;Dreamrec?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a1" role="region" aria-labelledby="faq-q1" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">Способность самостоятельно запоминать новые сны. Денежной оплаты нет. Сны, которые записали патчи, хранятся в&nbsp;вашей библиотеке, и&nbsp;их можно пересматривать.</p></div>
+            </div>
+          </div>
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q2" aria-expanded="false" aria-controls="faq-a2" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">02</span>
+                <span class="faq__text">Что будет, если уснуть без патчей?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a2" role="region" aria-labelledby="faq-q2" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">Такой сон не&nbsp;останется ни&nbsp;в&nbsp;записи, ни&nbsp;в&nbsp;памяти. То&nbsp;же самое, если запись не&nbsp;состоялась: вспомнить этот сон не&nbsp;получится.</p></div>
+            </div>
+          </div>
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q3" aria-expanded="false" aria-controls="faq-a3" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">03</span>
+                <span class="faq__text">Затронет&nbsp;ли обмен остальную память?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a3" role="region" aria-labelledby="faq-q3" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">Нет. Прежние воспоминания и&nbsp;способность запоминать события наяву сохраняются. Обмен касается только новых снов.</p></div>
+            </div>
+          </div>
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q4" aria-expanded="false" aria-controls="faq-a4" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">04</span>
+                <span class="faq__text">Удобно&nbsp;ли спать с&nbsp;патчами?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a4" role="region" aria-labelledby="faq-q4" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">Патч сделан из&nbsp;тонкого гибкого силикона: толщина 0,3&nbsp;мм, диаметр около 40&nbsp;мм. Электроника полностью заключена внутри, поэтому на&nbsp;поверхности нет проводов, выступающих или острых деталей. Патчи носят на&nbsp;висках.</p></div>
+            </div>
+          </div>
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q5" aria-expanded="false" aria-controls="faq-a5" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">05</span>
+                <span class="faq__text">Подойдут&nbsp;ли патчи для чувствительной кожи?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a5" role="region" aria-labelledby="faq-q5" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">Патчи сделаны из&nbsp;мягкого медицинского силикона без латекса и&nbsp;отдушек. Микроперфорация отводит влагу, а&nbsp;силиконовый гель держит патч бережно. Материалы подбирали с&nbsp;учётом чувствительной кожи, но&nbsp;индивидуальная реакция всё&nbsp;же возможна.</p></div>
+            </div>
+          </div>
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q6" aria-expanded="false" aria-controls="faq-a6" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">06</span>
+                <span class="faq__text">Не&nbsp;отклеятся&nbsp;ли патчи во&nbsp;время сна?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a6" role="region" aria-labelledby="faq-q6" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">Мягкий фиксирующий слой повторяет рельеф кожи и&nbsp;держит патчи на&nbsp;висках. При толщине 0,3&nbsp;мм края почти не&nbsp;выступают над кожей, поэтому подушка реже сдвигает патч.</p></div>
+            </div>
+          </div>
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q7" aria-expanded="false" aria-controls="faq-a7" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">07</span>
+                <span class="faq__text">Не&nbsp;повредятся&nbsp;ли такие тонкие патчи при использовании?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a7" role="region" aria-labelledby="faq-q7" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">Гибкую электронику закрывает внешняя эластичная мембрана. Она защищает от&nbsp;случайных царапин, трения и&nbsp;изгибов. Несмотря на&nbsp;толщину 0,3&nbsp;мм, патчи рассчитаны на&nbsp;ежедневное использование.</p></div>
+            </div>
+          </div>
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q8" aria-expanded="false" aria-controls="faq-a8" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">08</span>
+                <span class="faq__text">Можно&nbsp;ли мыть патчи?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a8" role="region" aria-labelledby="faq-q8" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">Патчи многоразовые. Герметичная конструкция защищает электронику от&nbsp;пота и&nbsp;влаги, а&nbsp;загрязнённую поверхность можно очистить водой. Перед тем как вернуть патчи в&nbsp;зарядный кейс, их&nbsp;нужно полностью высушить.</p></div>
+            </div>
+          </div>
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q9" aria-expanded="false" aria-controls="faq-a9" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">09</span>
+                <span class="faq__text">Это будет именно мой сон?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a9" role="region" aria-labelledby="faq-q9" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">Да. Рекордер работает во&nbsp;время сна и&nbsp;фиксирует визуальные и&nbsp;звуковые образы, не&nbsp;меняя сюжет. Утром вы получаете запись своего сна: видео со&nbsp;звуком.</p></div>
+            </div>
+          </div>
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q10" aria-expanded="false" aria-controls="faq-a10" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">10</span>
+                <span class="faq__text">Как посмотреть запись утром?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a10" role="region" aria-labelledby="faq-q10" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">Записи передаются в&nbsp;приложение на&nbsp;смартфоне, другое устройство не&nbsp;нужно. Каждый сон появляется в&nbsp;личной библиотеке с&nbsp;датой, длительностью и&nbsp;кратким описанием. Видео не&nbsp;запускается само: вы решаете, когда его открыть, а&nbsp;в&nbsp;плеере можно поставить паузу, перемотать и&nbsp;вернуться к&nbsp;нужному моменту.</p></div>
+            </div>
+          </div>
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q11" aria-expanded="false" aria-controls="faq-a11" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">11</span>
+                <span class="faq__text">Можно&nbsp;ли удалить сон, не&nbsp;посмотрев его?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a11" role="region" aria-labelledby="faq-q11" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">Да. У&nbsp;каждой записи есть краткое и&nbsp;подробное описание: события, персонажи, детали сна. По&nbsp;нему можно заранее понять, о&nbsp;чём сон, и&nbsp;решить, смотреть&nbsp;ли видео. Записи не&nbsp;запускаются сами, а&nbsp;удалить их&nbsp;можно без просмотра.</p></div>
+            </div>
+          </div>
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q12" aria-expanded="false" aria-controls="faq-a12" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">12</span>
+                <span class="faq__text">Кто ещё сможет увидеть мои сны?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a12" role="region" aria-labelledby="faq-q12" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">Только те, кому вы их&nbsp;покажете сами. Доступ к&nbsp;библиотеке можно защитить паролем, а&nbsp;скачать запись или поделиться ею&nbsp;можно только вручную из&nbsp;меню записи.</p></div>
+            </div>
+          </div>
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q13" aria-expanded="false" aria-controls="faq-a13" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">13</span>
+                <span class="faq__text">Как заряжаются патчи?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a13" role="region" aria-labelledby="faq-q13" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">В&nbsp;зарядном кейсе из&nbsp;комплекта. У&nbsp;каждого патча своё углубление с&nbsp;зарядной площадкой, которую обрамляет мягкая кольцевая подсветка.</p></div>
+            </div>
+          </div>
+          <div class="faq__item" data-faq-item data-seq>
+            <h3 class="faq__q">
+              <button class="faq__toggle" type="button" id="faq-q14" aria-expanded="false" aria-controls="faq-a14" data-faq-toggle>
+                <span class="faq__num" aria-hidden="true">14</span>
+                <span class="faq__text">Нужна&nbsp;ли подписка на&nbsp;приложение?</span>
+                <span class="faq__icon" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div class="faq__panel" id="faq-a14" role="region" aria-labelledby="faq-q14" data-faq-panel>
+              <div class="faq__clip"><p class="faq__a">Нет. Приложение входит в&nbsp;комплект, отдельной подписки нет.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ЭКСПЕРИМЕНТ: секция 11 «Подвал». Продолжение тёмного FAQ на той же ночи, отделён тонкой линией.
+       Основная строка по сетке: вордмарк (колонки 1–3) · разделы страницы (4–9, те же и в том же порядке, что в меню
+       хедера) · кнопка «Оформить заказ» из системы первого экрана, открывает окно заказа секции 09; ниже служебная
+       строка с пометкой учебного концепта. Ссылки ведут к существующим разделам (js/pending-links.js: точка
+       приземления и плавное перемещение, с учётом «уменьшить движение»).
+       Стили — css/footer.css. -->
+  <footer class="footer" data-header-theme="dark">
+    <div class="footer__main grid">
+      <div class="footer__brand">
+        <a class="wordmark footer__wordmark" href="#main" data-pending="Начало страницы" aria-label="Dreamrec, к первому экрану">
+          <span class="wordmark__dot" aria-hidden="true"></span>
+          <span class="wordmark__text">Dreamrec</span>
+        </a>
+        <p class="footer__tag">Рекордер сновидений</p>
+      </div>
+      <nav class="footer__nav" aria-label="Разделы страницы">
+        <ul class="footer__links">
+          <li><a class="nav-link footer__link" href="#rezultat" data-pending="Просмотр утром">Просмотр утром</a></li>
+          <li><a class="nav-link footer__link" href="#kak-polzovatsya" data-pending="Как пользоваться">Как пользоваться</a></li>
+          <li><a class="nav-link footer__link" href="#sozdany-dlya-sna" data-pending="Комфорт">Комфорт</a></li>
+          <li><a class="nav-link footer__link" href="#ustroystvo" data-pending="Устройство патча">Устройство патча</a></li>
+          <li><a class="nav-link footer__link" href="#biblioteka" data-pending="Сны, которые остаются">Сны, которые остаются</a></li>
+          <li><a class="nav-link footer__link" href="#komplekt" data-pending="Комплект">Комплект</a></li>
+          <li><a class="nav-link footer__link" href="#kupit" data-pending="Цена">Цена</a></li>
+          <li><a class="nav-link footer__link" href="#faq" data-pending="Вопросы">Вопросы</a></li>
+        </ul>
+      </nav>
+      <div class="footer__buy">
+        <!-- Кнопка покупки из системы первого экрана (.btn.btn--primary), компактный размер.
+             Открывает то же окно заказа, что «Оформить заказ» в секции 09 (js/buy.js, data-buy-open). -->
+        <button class="btn btn--primary footer__cta" type="button" data-buy-open aria-haspopup="dialog" aria-controls="buy-order">
+          <span class="btn__label">Оформить заказ</span>
+          <svg class="icon btn__icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="footer__bar grid">
+      <p class="footer__copy">© 2026 Рачинская Мария</p>
+      <p class="footer__note">Dreamrec. Учебный концепт, 2026</p>
+      <a class="link-mono footer__top" href="#main" data-pending="Начало страницы">
+        <span>Наверх</span>
+        <svg class="icon icon--sm" data-dir="up" aria-hidden="true"><use href="#i-arrow-up"/></svg>
+      </a>
+    </div>
+  </footer>
+
+  <!-- Плеер записи (K4–K5). Один медиаобъект [data-dream-media] проходит путь
+       «превью в приложении → самостоятельный блок → весь экран» и обратно; не пересоздаётся.
+       Внутри <picture> позже заменяется на <video> того же кадра. -->
+  <div class="player" id="dream-player" role="dialog" aria-modal="true" aria-labelledby="player-title" data-dream-player hidden>
+    <div class="player__backdrop" aria-hidden="true"></div>
+    <div class="player__media" data-dream-media aria-hidden="true">
+      <picture>
+        <source type="image/webp" srcset="assets/img/dreams/story-02-2-1400.webp 1400w, assets/img/dreams/story-02-2-1920.webp 1920w, assets/img/dreams/story-02-2-2506.webp 2506w" sizes="100vw">
+        <img src="assets/img/dreams/story-02-2-1920.jpg" width="2506" height="1800" alt="" decoding="async">
+      </picture>
+    </div>
+    <div class="player__ui grid">
+      <p class="player__meta" id="player-title">Рыбы в&nbsp;оранжерее · 28 ноября</p>
+      <button class="player__close" type="button" data-demo-close>
+        <span aria-hidden="true">←</span> К библиотеке
+      </button>
+      <div class="player__track" role="img" aria-label="Позиция 04:32 из 24:18">
+        <span class="player__progress"></span>
+      </div>
+      <p class="player__time"><span>04:32</span><span class="player__dur">24:18</span></p>
+    </div>
+  </div>
+
+  <p class="sr-only" role="status" aria-live="polite" data-pending-status></p>
+
+  <script src="js/patch-track.js" defer></script>
+  <script src="js/hero-video.js" defer></script>
+  <script src="js/pending-links.js" defer></script>
+  <script src="js/scroll-transition.js" defer></script>
+  <script src="js/media-morph.js" defer></script>
+  <script src="js/header-theme.js" defer></script>
+  <script src="js/site-menu.js" defer></script>
+  <script src="js/dream-open.js" defer></script>
+  <script src="js/app-demo.js" defer></script>
+  <script src="js/howto.js" defer></script>
+  <script src="js/anatomy.js" defer></script>
+  <script src="js/library.js" defer></script>
+  <script src="js/seq-reveal.js" defer></script>
+  <script src="js/buy.js" defer></script>
+  <script src="js/faq.js" defer></script>
+  <script src="js/scroll-memory.js" defer></script>
+</body>
+</html>

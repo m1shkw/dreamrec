@@ -1,0 +1,296 @@
+/* ============ Шапка ============ */
+.site-header {
+  /* Постоянный хедер: закреплён на всех экранах. Тема — по секции под ним (js/header-theme.js) */
+  position: fixed; z-index: 50;
+  inset: 0 0 auto 0;
+  /* Цвета элементов — семантические токены темы (data-theme на хедере ставит js/header-theme.js).
+     Подложка и линия снизу — материал хедера, локальные значения сайта. */
+  --hdr-bg: rgb(243 244 245 / 0);
+  --hdr-edge: rgb(5 7 12 / 0);
+  background: var(--hdr-bg);
+  box-shadow: inset 0 -1px 0 var(--hdr-edge);
+  transition:
+    background-color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    -webkit-backdrop-filter 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    backdrop-filter 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* Логотип слева, бургер и «Купить» справа. REC-индикатор и разделитель убраны по итогам тестирования
+     (19.12.2026): «REC» повторял часть названия Dreamrec, а таймкод показывал время фонового ролика
+     и мог читаться как запись с камеры посетителя. */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* Одна геометрия на всех секциях и в обеих темах: 12 px сверху и снизу (--space-12), строка 44 px,
+     высота 68 px (--size-header),
+     ссылки сохраняют область нажатия 44 px. Тема меняет только цвета.
+     (Раньше на первом экране отступ был больше — max(0, pad-top − 13 px), 25 px при 1440 —
+     и при уходе с него хедер сжимался: отсюда вертикальный скачок.) */
+  --hdr-pad: var(--space-12);
+  padding: var(--hdr-pad) var(--pad-x);
+  padding-left: max(var(--pad-x), env(safe-area-inset-left));
+  padding-right: max(var(--pad-x), env(safe-area-inset-right));
+}
+
+/* Хедер всегда виден (скрытие при прокрутке отключено). Якорные переходы останавливаются под ним:
+   68 px — высота хедера (--size-header); на первом экране он прозрачный и лежит поверх видео. */
+html { scroll-padding-top: var(--size-header); }
+
+/* Светлая тема: полупрозрачная светлая подложка с размытием, тёмная типографика.
+   Положение и размеры элементов не меняются — только цвета. */
+.site-header[data-theme="light"] {
+  --hdr-bg: rgb(243 244 245 / 0.78);
+  --hdr-edge: rgb(5 7 12 / 0.08);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+/* Тёмная тема вне первого экрана (секции 09, 10, подвал): та же подложка с размытием и линия снизу,
+   что у светлой, в цветах ночи. На первом экране и поверх плеера записи (data-header-force) хедер прозрачный. */
+html:not([data-header-force]) .site-header[data-theme="dark"].is-away {
+  --hdr-bg: rgb(5 7 12 / 0.78);
+  --hdr-edge: rgb(242 238 230 / 0.1);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+.site-header :is(.wordmark, .wordmark__dot, .nav-link, .icon-btn) {
+  transition: color 360ms cubic-bezier(0.22, 1, 0.36, 1), background-color 360ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .site-header[data-theme="light"] { --hdr-bg: var(--c-day, #f3f4f5); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html:not([data-header-force]) .site-header[data-theme="dark"].is-away { --hdr-bg: var(--c-night, #05070c); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Логотип — компонент Logo (css/components.css); здесь только место в сетке хедера */
+.site-header .wordmark { justify-self: start; }
+
+/* Навигация: бургер (Icon Button) и «Купить» (Button Compact без стрелки — переход внутри страницы).
+   Промежуток между ними — 32 px (--space-32, как Actions в Figma), < 1100 px — 24 px. */
+.nav { justify-self: end; }
+.nav__list { display: flex; align-items: center; gap: var(--space-32); }
+.site-header .nav-link { --nav-link-color: var(--color-text-primary); --nav-link-hover: var(--color-text-primary); }
+.site-header .nav-link::after { bottom: 11px; }
+
+/* Временная панель меню разделов (js/site-menu.js). Оформление минимальное — визуал и выезд справа
+   будут спроектированы отдельно. Берёт тему хедера. От хедера отделена промежутком 12 px (--space-12).
+   Открытие: панель проявляется и опускается на 10 px (280 мс), пункты — друг за другом с шагом 35 мс;
+   закрытие быстрее (180 мс) и без поочерёдности. Кривая — --ease-out, без пружины и отскока. */
+.site-menu {
+  --menu-shift: 10px;
+  position: fixed; z-index: 1;
+  top: calc(var(--size-header) + var(--space-12));
+  right: max(var(--pad-x), env(safe-area-inset-right));
+  width: min(320px, calc(100vw - 2 * var(--pad-x)));
+  padding: var(--space-8) var(--space-16);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  /* закрыта */
+  visibility: hidden; opacity: 0; pointer-events: none;
+  transform: translateY(calc(-1 * var(--menu-shift)));
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), visibility 0s linear 180ms;
+}
+.site-menu.is-open {
+  visibility: visible; opacity: 1; pointer-events: auto;
+  transform: none;
+  transition: opacity 280ms var(--ease-out), transform 280ms var(--ease-out), visibility 0s;
+}
+/* «Мостик» над панелью: курсор проходит промежуток между бургером и панелью, не покидая меню */
+.site-menu::before {
+  content: ""; position: absolute;
+  left: 0; right: 0; bottom: 100%;
+  height: calc(var(--space-12) + var(--space-12));
+}
+.site-menu__list {
+  display: grid; justify-items: start;
+  max-height: calc(100dvh - var(--size-header) - var(--space-12) - var(--space-32));
+  overflow: auto; overscroll-behavior: contain;
+}
+.site-menu .nav-link { --nav-link-color: var(--color-text-primary); }
+.site-menu__list > li {
+  opacity: 0; transform: translateY(-4px);
+  transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.site-menu.is-open .site-menu__list > li {
+  opacity: 1; transform: none;
+  transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out);
+  transition-delay: calc(40ms + var(--i, 0) * 35ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-menu, .site-menu.is-open, .site-menu__list > li, .site-menu.is-open .site-menu__list > li {
+    transition: none; transform: none;
+  }
+}
+
+/* ============ Первый экран ============ */
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  background: var(--c-night);
+}
+
+/* фон слоя — «ночь»: в неё гаснет ролик при повторе, и на неё ложится умножение .hero__grade */
+.hero__media { position: absolute; inset: 0; z-index: -1; background: var(--c-night); }
+
+.hero__video {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  object-position: var(--video-x, 50%) var(--video-y, 50%);
+  /* Ночная коррекция фрейма (exposure −0,47, saturation −0,55, contrast +0,18),
+     сделана в браузере: оригинальный ролик не перекрашивается */
+  filter: saturate(0.55) brightness(0.56) contrast(1.06);
+  background: var(--c-night);
+}
+
+/* Повтор ролика через «ночь»: видео и кольца гаснут в фон и проявляются заново (js/hero-video.js, DIP = 0,6 с) */
+.hero__video { transition: opacity 600ms cubic-bezier(0.4, 0, 0.2, 1); }
+.hero__media.is-dipped .hero__video,
+.hero__media.is-dipped .hero__rings { opacity: 0; transition-duration: 600ms; }
+
+/* Холодная температура (−0,65): умножение на голубоватый */
+.hero__grade {
+  position: absolute; inset: 0;
+  background: rgb(200 215 255);
+  mix-blend-mode: multiply;
+}
+
+/* «Fade / foot»: #05070C 0 → 0,95, 278 px из 900 */
+.hero__fade {
+  position: absolute; inset: auto 0 0 0;
+  height: max(278px, 30.9%);
+  background: linear-gradient(to bottom, rgb(5 7 12 / 0), rgb(5 7 12 / 0.95));
+}
+
+/* ============ Запись на патчах ============
+   Те же кольца, что на этапе 03 «Патчи записывают сон» (css/howto.css): дорожки 1 px с прозрачностью 0,1,
+   огни 1,5 px бегут по кольцам и по очереди загораются от внешнего к центру (keyframes howto-orbit и howto-gather).
+   Слой повторяет рамку видео (js/hero-video.js ставит размер), SVG — кадр 1620 × 1080 с учётом object-fit: cover.
+   Группа каждого патча получает матрицу из js/patch-track.js, поэтому кольца лежат в перспективе поверхности патча.
+   Огни идут, только пока ролик играет (.is-live). */
+.hero__rings { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none;
+  transition: opacity 600ms cubic-bezier(0.4, 0, 0.2, 1); }
+.hero__rings-svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.hero__rings circle { fill: none; vector-effect: non-scaling-stroke; }
+.hero__track { stroke: var(--c-paper); stroke-opacity: 0.1; stroke-width: 1px; }
+.hero__arc {
+  stroke: var(--c-paper); stroke-width: 1.5px; stroke-linecap: round;
+  stroke-dasharray: 8 92;
+  opacity: 0.3;
+  animation: howto-orbit 7s linear infinite, howto-gather 2.8s ease-in-out infinite;
+  animation-play-state: paused;
+}
+.hero__arc--2 { animation-duration: 5.2s, 2.8s; animation-direction: reverse, normal; animation-delay: 0s, 0.35s; }
+.hero__arc--3 { animation-duration: 4s, 2.8s; animation-delay: 0s, 0.7s; }
+.hero__rings .hero__core {
+  fill: var(--c-paper);
+  opacity: 0.35;
+  animation: howto-gather 2.8s ease-in-out 1.05s infinite;
+  animation-play-state: paused;
+}
+.hero__rings.is-live .hero__arc,
+.hero__rings.is-live .hero__core { animation-play-state: running; }
+/* Статичный кадр (уменьшенное движение): кольца без бега огней, как на этапе 03 */
+.hero__rings.is-still .hero__arc { animation: none; opacity: 0.6; }
+.hero__rings.is-still .hero__core { animation: none; }
+
+/* ============ Заголовок и кнопки ============ */
+.hero__content {
+  position: relative;
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 32px;
+  padding: calc(var(--pad-top) + 96px) var(--pad-x) var(--pad-bottom);
+  padding-left: max(var(--pad-x), env(safe-area-inset-left));
+  padding-right: max(var(--pad-x), env(safe-area-inset-right));
+  padding-bottom: max(var(--pad-bottom), env(safe-area-inset-bottom));
+}
+
+/* Non Bureau Light 64 / 100%, −1%, ширина 645 px при 1440 */
+.hero__title {
+  max-width: 10.08em;
+  /* в макете низ заголовка на 64 px от края, низ кнопок — на 55 */
+  margin-bottom: calc(var(--pad-bottom) * 9 / 55);
+  font: var(--type-hero);                     /* Heading/Hero */
+  letter-spacing: var(--type-hero-ls);
+  color: var(--color-text-primary);
+  text-wrap: balance;
+}
+
+.hero__actions {
+  display: flex; gap: var(--grid-gutter, 8px); /* 8 px — в Figma промежуток кнопок совпадает с gutter сетки */
+  flex-shrink: 0;
+}
+
+/* Кнопки — компонент Button (css/components.css) */
+
+/* ============ Адаптив ============ */
+
+/* < 1200: кнопки уходят под заголовок */
+@media (max-width: 1199px) {
+  .hero__content { flex-direction: column; align-items: flex-start; gap: 28px; }
+  .hero__title { margin-bottom: 0; }
+}
+
+@media (max-width: 1099px) {
+  .nav__list { gap: var(--space-24); }
+}
+
+/* Портрет телефона: кадр сдвинут к лицу и патчу, затемнение выше */
+/* Портрет: при cover на всю высоту в кадр попадает лишь треть ширины ролика,
+   лицо и патч не помещаются вместе. Видео занимает верхние 70 % экрана
+   и растворяется в ночном фоне; текст стоит на тёмной части. */
+@media (max-aspect-ratio: 4/5) {
+  .hero__video { height: 70%; --video-x: 55%; }
+  .hero__grade { bottom: 30%; }
+  .hero__fade {
+    height: 62%;
+    background: linear-gradient(to bottom, rgb(5 7 12 / 0) 0%, rgb(5 7 12 / 0.75) 38%, var(--c-night) 52%);
+  }
+}
+
+@media (max-width: 599px) {
+  .hero__content { gap: 24px; }
+  .hero__title { max-width: 9em; }
+  .hero__actions { flex-direction: column; align-self: stretch; gap: 10px; }
+}
+
+/* Низкие экраны в горизонтальной ориентации */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hero__content { flex-direction: row; align-items: flex-end; padding-top: 80px; }
+  .hero__title { font-size: clamp(28px, 4.4vw, 40px); }
+  .hero__actions { flex-direction: row; }
+  .hero__actions .btn { min-width: 0; }
+}
+
+/* ============ Переход к следующей секции (эксперимент, js/scroll-transition.js) ============
+   Первый экран остаётся на месте (sticky), светлая поверхность поднимается поверх него.
+   --cover: 0 → 1 — насколько первый экран закрыт. Первый экран немного отступает вглубь
+   и темнеет — как фон под листом в iOS. Меняются только transform и opacity. */
+@media (min-height: 520px) {
+  .js-motion .hero { position: sticky; top: 0; }
+}
+.hero__media { transform: scale(calc(1 - 0.06 * var(--cover, 0))); transform-origin: 50% 30%; }
+.hero__content {
+  z-index: 2;
+  transform: translateY(calc(var(--cover, 0) * -48px)) scale(calc(1 - 0.04 * var(--cover, 0)));
+  transform-origin: 0 100%;
+  opacity: calc(1 - 0.9 * var(--cover, 0));
+}
+.hero::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: var(--c-night);
+  opacity: calc(0.55 * var(--cover, 0));
+}
+.hero.is-covered { visibility: hidden; }   /* полностью закрыт — не рисуется */
+
+/* ============ Предпочтения ============ */
+@media (prefers-reduced-motion: reduce) {
+  .site-header { transition-property: background-color, box-shadow; }
+}
+@media (prefers-contrast: more) {
+  .hero__fade { background: linear-gradient(to bottom, rgb(5 7 12 / 0.3), rgb(5 7 12 / 1)); }
+}

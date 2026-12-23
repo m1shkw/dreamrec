@@ -1,0 +1,296 @@
+/* ============================================================
+   Dreamrec · общие компоненты
+   Визуальные свойства — из UI-кита Figma («Dreamrec · UI Kit», 678:303): базовые компоненты
+   Button / Base, Button Compact / Base, Link Mono / Base, Nav Link / Base, Logo, REC Indicator,
+   Marker, Status, FAQ Item, иконки icon/*.
+   Поведение (transition, easing, transform, длительности) — из работающего сайта и не меняется
+   вслед за Figma: в UI-ките зафиксированы только состояния.
+
+   Принцип (по figma-component-architecture, адаптировано к HTML/CSS):
+   база (.btn, .link-mono, .nav-link…) задаёт структуру, отступы, радиусы, шрифт и переходы;
+   модификаторы (--primary, --secondary, --compact, --underlined…) меняют только то, что отличает
+   вариант: цвет фона, текста, рамки. Цвета берутся из семантических токенов, поэтому один и тот же
+   класс работает в светлой и тёмной секции (data-theme / data-header-theme).
+   ============================================================ */
+
+/* ---------- Типографические роли (Figma: Text Styles) ----------
+   Для новой разметки. Существующие секции используют те же токены в своих селекторах. */
+.type-display-numeral { font: var(--type-display-numeral); letter-spacing: var(--type-display-numeral-ls); }
+.type-display  { font: var(--type-display); letter-spacing: var(--type-display-ls); }
+.type-h1       { font: var(--type-h1);     letter-spacing: var(--type-h1-ls); }
+.type-hero     { font: var(--type-hero);   letter-spacing: var(--type-hero-ls); }
+.type-h2       { font: var(--type-h2);     letter-spacing: var(--type-h2-ls); }
+.type-h3       { font: var(--type-h3);     letter-spacing: var(--type-h3-ls); }
+.type-title    { font: var(--type-title);  letter-spacing: var(--type-title-ls); }
+.type-lead     { font: var(--type-lead);   letter-spacing: var(--type-lead-ls); }
+.type-body     { font: var(--type-body);   letter-spacing: var(--type-body-ls); }
+.type-small    { font: var(--type-small);  letter-spacing: var(--type-small-ls); }
+.type-link     { font: var(--type-link);   letter-spacing: var(--type-link-ls); }
+.type-label    { font: var(--type-label);  letter-spacing: var(--type-label-ls); text-transform: uppercase; }
+.type-label-regular { font: var(--type-label-regular); letter-spacing: var(--type-label-regular-ls); text-transform: uppercase; }
+.type-meta     { font: var(--type-meta);   letter-spacing: var(--type-meta-ls); }
+
+/* ---------- Иконки (Figma: icon/*) ----------
+   Один источник — спрайт <svg class="icon-sprite"> в начале <body>; в разметке:
+   <svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg>
+   Толщина линии не масштабируется вместе с иконкой (как у экземпляров в Figma). */
+.icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.icon {
+  flex: none;
+  display: block;
+  width: var(--icon-size, var(--size-icon-md));
+  height: var(--icon-size, var(--size-icon-md));
+  overflow: visible;
+}
+.icon--sm { --icon-size: var(--size-icon-sm); }
+.icon--lg { --icon-size: var(--size-icon-lg); }
+
+/* ---------- Фокус: контур 1 px с зазором 2 px, форма компонента (Figma: Focus ring) ---------- */
+:where(.btn, .link-mono, .nav-link):focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   Button (Figma: Button / Base + набор Button: Type × State)
+   212 × 62, отступы 32/16/12/16, промежуток 16, радиус 8, рамка 1 px,
+   Mono/Button, подпись и цена прижаты к низу и разнесены по краям.
+   ============================================================ */
+.btn {
+  position: relative;
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: var(--space-16);
+  min-width: var(--size-cta-width);
+  min-height: var(--size-cta-height);
+  padding: var(--space-32) var(--space-16) var(--space-12);
+  border: 1px solid var(--btn-border);
+  border-radius: var(--radius-md);
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  font: var(--type-button);
+  letter-spacing: var(--type-button-ls);
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform-origin: center;
+  transition:
+    background-color var(--t-hover) var(--ease-out),
+    border-color var(--t-hover) var(--ease-out),
+    color var(--t-hover) var(--ease-out),
+    transform 320ms var(--ease-out);
+  /* Type=Primary — по умолчанию */
+  --btn-bg: var(--color-action-primary-bg);
+  --btn-text: var(--color-action-primary-text);
+  --btn-border: var(--color-action-primary-border);
+  --btn-bg-hover: var(--color-action-primary-bg-hover);
+  --btn-border-hover: var(--color-action-primary-border-hover);
+}
+/* Type=Secondary (прежнее имя .btn--outline) */
+.btn--secondary, .btn--outline {
+  font: var(--type-button-regular);
+  --btn-bg: var(--color-action-secondary-bg);
+  --btn-text: var(--color-action-secondary-text);
+  --btn-border: var(--color-action-secondary-border);
+  --btn-bg-hover: var(--color-action-secondary-bg-hover);
+  --btn-border-hover: var(--color-action-secondary-border-hover);
+}
+/* Подпись, цена и иконка (Show price / Show icon в Figma) */
+.btn__label, .btn__price, .btn__icon { transition: transform 320ms var(--ease-out); }
+.btn__icon { margin-bottom: -1px; }
+
+/* State=Hover: фон и рамка светлее, подпись поднимается на 3 px (движение сайта) */
+@media (hover: hover) {
+  .btn:hover { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); }
+  .btn:hover :is(.btn__label, .btn__price, .btn__icon) { transform: translateY(-3px); }
+  /* стрелка вниз (переход к разделу ниже) при наведении смещается вниз, по направлению движения */
+  .btn:hover .btn__icon[data-dir="down"] { transform: translateY(2px); }
+}
+/* State=Pressed: мгновенный отклик на pointer-down */
+.btn:active, .btn.is-pressed {
+  transform: scale(0.97);
+  transition-duration: var(--t-press);
+}
+
+/* Button Compact (Figma: Button Compact / Base) — «Купить» в хедере.
+   Отступы 8/16, промежуток 16, радиус 4, Mono/Control, стрелка icon/arrow-right. */
+.btn--compact {
+  align-items: center;
+  min-width: 0; min-height: 0;
+  padding: var(--space-8) var(--space-16);
+  border: 0;
+  border-radius: var(--radius-xs);
+  font: var(--type-control);
+  letter-spacing: var(--type-control-ls);
+  --btn-bg: var(--color-action-compact-bg);
+  --btn-text: var(--color-action-compact-text);
+  --btn-bg-hover: var(--color-action-compact-bg-hover);
+  --btn-border-hover: transparent;
+}
+/* Hover компактной кнопки в UI-ките — только смена фона, подпись не поднимается */
+@media (hover: hover) {
+  .btn--compact:hover :is(.btn__label, .btn__icon) { transform: none; }
+}
+/* область нажатия 44 px при визуальной высоте 32 */
+.btn--compact::before { content: ""; position: absolute; inset: -6px 0; }
+
+/* ============================================================
+   Link Mono (Figma: Link Mono / Base · Style=Underlined | Plain)
+   Моноширинная подпись + стрелка в отдельном слоте. Подчёркнут только текст.
+   ============================================================ */
+.link-mono {
+  display: inline-flex; align-items: center; gap: var(--space-8);
+  min-height: var(--size-hit);
+  font: var(--type-label-regular);
+  letter-spacing: var(--type-label-regular-ls);
+  text-transform: uppercase;
+  color: var(--color-link-default);
+  transition: color var(--t-hover) var(--ease-out);
+}
+.link-mono .icon { transition: transform 320ms var(--ease-out); }
+.link-mono:active { opacity: 0.6; }
+/* Style=Underlined («Цена и заказ»): Mono/Label, основной цвет, линия ниже строки */
+.link-mono--underlined {
+  font: var(--type-label);
+  letter-spacing: var(--type-label-ls);
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 7px;            /* Figma: линия 1 px на 2 px ниже строки 140 % */
+}
+@media (hover: hover) {
+  .link-mono:hover { color: var(--color-link-hover); }
+  /* стрелка смещается по направлению: вниз — вниз, вверх — вверх */
+  .link-mono:hover .icon[data-dir="down"] { transform: translateY(2px); }
+  .link-mono:hover .icon[data-dir="up"] { transform: translateY(-2px); }
+}
+
+/* ============================================================
+   Nav Link (Figma: Nav Link / Base) — навигация хедера и подвала.
+   Text/Link, область нажатия 44 px; Hover — линия 1 px прорастает слева (движение сайта).
+   ============================================================ */
+.nav-link {
+  position: relative;
+  display: inline-flex; align-items: center;
+  min-height: var(--size-hit);
+  font: var(--type-link);
+  letter-spacing: var(--type-link-ls);
+  color: var(--nav-link-color, var(--color-link-default));
+  white-space: nowrap;
+  transition: color var(--t-hover) var(--ease-out), opacity var(--t-press) ease-out;
+}
+.nav-link::after {
+  content: ""; position: absolute;
+  left: 0; right: 0; bottom: 12px; height: 1px;
+  background: currentColor;
+  transform: scaleX(0); transform-origin: left center;
+  transition: transform var(--t-hover) var(--ease-out);
+}
+@media (hover: hover) {
+  .nav-link:hover { color: var(--nav-link-hover, var(--color-link-hover)); }
+  .nav-link:hover::after { transform: scaleX(1); }
+}
+.nav-link:active { opacity: 0.6; }
+
+/* ============================================================
+   Icon Button — иконка 24 px без подложки (Figma: Header / Menu, icon/menu).
+   Цвет — текущий цвет текста; состояния как у Nav Link: Pressed — 0,6, Focus — контур 1 px.
+   Область нажатия 44 px при визуальном размере 24.
+   ============================================================ */
+.icon-btn {
+  position: relative;
+  display: grid; place-items: center;
+  width: var(--size-icon-lg); height: var(--size-icon-lg);
+  color: var(--icon-btn-color, var(--color-text-primary));
+  border-radius: var(--radius-xs);
+  transition: color var(--t-hover) var(--ease-out), opacity var(--t-press) ease-out;
+}
+.icon-btn::before { content: ""; position: absolute; inset: -10px; }
+.icon-btn:active { opacity: 0.6; }
+.icon-btn:focus-visible { outline: 1px solid var(--color-focus-ring); outline-offset: 2px; }
+
+/* ============================================================
+   Media Button — компактное управление медиа (pause / play), круг 36 px без подписи.
+   Название для скринридера — aria-label; область нажатия 44 px. Цвета — семантика темы:
+   фон как Secondary в наведении, при наведении — темнее, Pressed — сжатие, Focus — контур 1 px.
+   ============================================================ */
+.media-btn {
+  position: relative;
+  display: grid; place-items: center;
+  width: 36px; height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--color-action-secondary-bg-hover);
+  color: var(--color-text-primary);
+  --icon-size: var(--size-icon-md);
+  transition: background-color var(--t-hover) var(--ease-out), transform 320ms var(--ease-out);
+}
+.media-btn::before { content: ""; position: absolute; inset: -4px; border-radius: inherit; }   /* 44 × 44 */
+.media-btn[hidden] { display: none; }
+@media (hover: hover) {
+  .media-btn:hover { background: var(--color-border-default); }
+}
+.media-btn:active { transform: scale(0.92); transition-duration: var(--t-press); }
+.media-btn:focus-visible { outline: 1px solid var(--color-focus-ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .media-btn:active { transform: none; opacity: 0.7; } }
+@media (prefers-contrast: more) { .media-btn { box-shadow: inset 0 0 0 1px var(--color-border-strong); } }
+
+/* ============================================================
+   Logo (Figma: Logo) и REC Indicator (Figma: REC Indicator)
+   ============================================================ */
+.wordmark {
+  display: inline-flex; align-items: center; gap: 10px;
+  min-height: var(--size-hit);
+  font: var(--type-wordmark);
+  letter-spacing: var(--type-wordmark-ls);
+  text-transform: uppercase;
+  color: var(--color-text-primary);
+}
+.wordmark__dot {
+  flex: none;
+  width: var(--size-dot); height: var(--size-dot); border-radius: 50%;
+  background: currentColor;
+}
+
+/* ============================================================
+   Marker (Figma: Marker) — нумерованная метка 28 px
+   ============================================================ */
+.marker {
+  flex: none;
+  display: grid; place-items: center;
+  width: var(--size-marker); height: var(--size-marker);
+  border-radius: var(--radius-full);
+  background: var(--color-marker-bg);
+  color: var(--color-marker-text);
+  font: var(--type-control);
+  letter-spacing: var(--type-control-ls);
+}
+
+/* ============================================================
+   Status (Figma: Status) — красная точка 6 px + Mono/Label
+   ============================================================ */
+.status {
+  display: inline-flex; align-items: center; gap: 6px;
+  font: var(--type-label);
+  letter-spacing: var(--type-label-ls);
+  text-transform: uppercase;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+.status::before {
+  content: ""; flex: none;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--color-status-recording);
+}
+
+/* Узкие экраны: большие кнопки на всю ширину колонки (поведение сайта до UI-кита, раньше — в css/hero.css) */
+@media (max-width: 599px) {
+  .btn:not(.btn--compact) { min-width: 0; width: 100%; }
+}
+
+/* ---------- Предпочтения ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .btn, .btn__label, .btn__price, .btn__icon, .nav-link::after, .link-mono .icon { transition-duration: 1ms !important; }
+  .btn:hover :is(.btn__label, .btn__price, .btn__icon), .btn:hover .btn__icon[data-dir="down"], .link-mono:hover .icon { transform: none; }
+  .btn:active, .btn.is-pressed { transform: none; opacity: 0.85; }
+}
+@media (prefers-contrast: more) {
+  .btn--secondary, .btn--outline { --btn-border: var(--color-text-primary); }
+}

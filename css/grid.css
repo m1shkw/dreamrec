@@ -1,0 +1,53 @@
+/* ============ Сетка страницы ============
+   Измерено в Figma (фрейм «hero 1440px», 444:682, layout grid):
+     12 колонок · STRETCH · поле (offset) 64 px · промежуток (gutter) 8 px.
+     При 1440: колонка = (1440 − 2·64 − 11·8) / 12 = 102 px, шаг колонки 110 px.
+   Предположения (в Figma нет сеток для других ширин):
+     поле тянется пропорционально ширине, как поля первого экрана: clamp(20px, 4.444vw, 64px);
+     промежуток 8 px на всех ширинах;
+     8 колонок от 600 до 1023 px, 4 колонки уже 600 px.
+   Линии сетки посетителю не показываются. Для проверки откройте страницу с ?grid. */
+
+:root {
+  --grid-cols: 12;
+  --grid-gutter: var(--space-8);
+  --grid-margin: var(--pad-x);
+}
+@media (max-width: 1023px) { :root { --grid-cols: 8; } }
+@media (max-width: 599px)  { :root { --grid-cols: 4; } }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+  column-gap: var(--grid-gutter);
+  padding-left: max(var(--grid-margin), env(safe-area-inset-left));
+  padding-right: max(var(--grid-margin), env(safe-area-inset-right));
+}
+
+/* Размещение по колонкам: style="--s:1; --n:7; --s-md:1; --n-md:8; --n-sm:4"
+   --s — первая колонка, --n — сколько колонок занять; -md для 600–1023, -sm для < 600 */
+.g {
+  grid-column: var(--s, 1) / span var(--n, var(--grid-cols));
+  min-width: 0;
+}
+@media (max-width: 1023px) {
+  .g { grid-column: var(--s-md, 1) / span var(--n-md, var(--grid-cols)); }
+}
+@media (max-width: 599px) {
+  .g { grid-column: var(--s-sm, 1) / span var(--n-sm, var(--grid-cols)); }
+}
+
+/* Элемент на всю ширину окна, за пределами полей */
+.bleed { margin-left: calc(-1 * var(--grid-margin)); margin-right: calc(-1 * var(--grid-margin)); }
+
+/* Отладочный показ колонок: ?grid в адресе */
+html.show-grid body::after {
+  content: "";
+  position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  margin: 0 var(--grid-margin);
+  background: repeating-linear-gradient(to right,
+    rgb(255 0 0 / 0.1) 0,
+    rgb(255 0 0 / 0.1) calc((100% - (var(--grid-cols) - 1) * var(--grid-gutter)) / var(--grid-cols)),
+    transparent calc((100% - (var(--grid-cols) - 1) * var(--grid-gutter)) / var(--grid-cols)),
+    transparent calc((100% - (var(--grid-cols) - 1) * var(--grid-gutter)) / var(--grid-cols) + var(--grid-gutter)));
+}

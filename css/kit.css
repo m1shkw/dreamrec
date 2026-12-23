@@ -1,0 +1,118 @@
+/* ============ 08 «Комплект» (эксперимент) ============
+   Состав комплекта тремя самостоятельными карточками: патчи, кейс, приложение. У каждой своё крупное медиа 5:4,
+   номер с линией (как у карточек секции 06–07), название и одна-две фразы о роли в системе.
+   Шапка — в той же системе, что у 06–07: заголовок H1 (колонки 1–7), справа текст и ссылка «Цена и заказ» (9–12).
+   Заголовок и текст начинаются с верха одной строки сетки, как в 06–07: у Non Bureau при этих размерах верх букв H1
+   и текста Body совпадает с точностью до 1 px, поэтому оптическая поправка не нужна (проверено на 1024–1440).
+   Наведение на изображение карточки (мышь, без уменьшения движения): картинка внутри неподвижной рамки
+   плавно увеличивается до 1,045 за 450 мс (--ease-out), при уходе курсора так же возвращается.
+   Десктоп: карточки в ряд по 4 колонки, медиа у всех одной высоты, подписи на одной линии.
+   Уже 1024 px: карточки столбиком во всю ширину сетки.
+   Появление — js/seq-reveal.js по прокрутке, без таймеров: шапка (заголовок → текст → ссылка), затем каждая карточка
+   (медиа → подпись). У каждой карточки свой диапазон: на десктопе они идут друг за другом со сдвигом,
+   на узких экранах каждая появляется, когда доходит до окна. Обратимо при прокрутке вверх.
+   prefers-reduced-motion: всё видно сразу.
+   Фон — фон страницы, как у 06–07 и под углами секции 09: при переходах цвет фона не меняется.
+   Значения рабочие, в DESIGN.md не записаны. */
+
+.kit {
+  position: relative;
+  background: var(--c-day);
+  color: var(--color-text-primary);
+  /* сверху меньше обычного: над комплектом уже есть нижний отступ сцены 06–07 */
+  padding: clamp(32px, 3.333vw, 48px) 0 clamp(96px, 8.889vw, 128px);
+}
+
+/* ---------- Шапка ---------- */
+.kit__head { align-items: start; row-gap: 24px; }        /* верх заголовка — по верху текста справа */
+.kit__title {
+  font: var(--type-h1); letter-spacing: var(--type-h1-ls);
+  grid-column: 1 / span 7;
+  margin: 0;
+  text-wrap: balance;
+}
+.kit__aside {
+  grid-column: 9 / span 4;
+  display: grid; row-gap: 20px; justify-items: start;
+}
+.kit__lead { font: var(--type-body); letter-spacing: var(--type-body-ls); max-width: 36ch; margin: 0; }
+
+/* ---------- Карточки ---------- */
+.kit__cards {
+  list-style: none; margin: clamp(48px, 5vw, 72px) 0 0; padding-block: 0;   /* поля по бокам — от .grid */
+  row-gap: 56px;
+}
+.kit__card { grid-column: span 4; display: grid; align-content: start; }
+.kit__media {
+  position: relative; display: block;
+  aspect-ratio: 5 / 4;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #c8cacd;
+}
+.kit__media picture, .kit__media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* приложение: экран на подложке в тон рендерам, телефон целиком по центру */
+.kit__media--app { background: linear-gradient(#cdd0d4, #e2e4e7); }
+.kit__media--app img {
+  position: absolute; left: 50%; top: 7%;
+  width: auto; height: 86%;
+  object-fit: contain;
+  translate: -50% 0;
+  filter: drop-shadow(0 18px 24px rgb(5 7 12 / 0.16));
+}
+.kit__body { padding-top: 16px; }
+.kit__no {
+  display: block;
+  font: var(--type-meta); letter-spacing: var(--type-meta-ls);
+  font-variant-numeric: tabular-nums;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border-default);
+}
+.kit__name {
+  font: var(--type-title); letter-spacing: var(--type-title-ls);
+  margin: 16px 0 0;
+}
+.kit__text {
+  font: var(--type-body); letter-spacing: var(--type-body-ls);
+  color: var(--color-text-secondary);
+  margin: 8px 0 0;
+  max-width: 36ch;
+}
+
+/* ---------- Наведение: увеличение картинки внутри рамки ----------
+   Меняется только свойство scale у самой картинки: рамка (.kit__media) с её сдвигом появления (translate, opacity),
+   скругление, подпись и соседние карточки не двигаются. Курсор обычный: карточки не кликабельны.
+   Запас по краям: предметы занимают 8–92 % ширины кадра, при 1,045 они остаются внутри. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .kit__media img { transition: scale 450ms var(--ease-out); }
+  .kit__media:hover img { scale: 1.045; }
+}
+
+/* ---------- Появление (js/seq-reveal.js): диапазоны — положение верха контейнера в долях окна ---------- */
+/* шапка проявляется, когда верх карточек уже входит в окно, — заголовок не висит один над пустым местом */
+.kit__head { --seq-from: 0.8; --seq-to: 0.45; --seq-dur: 0.55; }
+.kit__card { --seq-from: 0.97; --seq-to: 0.6; --seq-dur: 0.7; }
+@media (min-width: 1024px) {
+  /* карточки в ряд: каждая следующая начинает чуть позже — проходят слева направо */
+  .kit__card:nth-child(1) { --seq-from: 0.95; --seq-to: 0.58; }
+  .kit__card:nth-child(2) { --seq-from: 0.91; --seq-to: 0.54; }
+  .kit__card:nth-child(3) { --seq-from: 0.87; --seq-to: 0.5; }
+}
+
+/* ---------- Узкий десктоп ---------- */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .kit__title { grid-column: 1 / span 8; }
+}
+
+/* ---------- Уже 1024 px: стопкой ---------- */
+@media (max-width: 1023px) {
+  .kit__title, .kit__aside { grid-column: 1 / -1; }
+  .kit__cards { row-gap: 48px; }
+  .kit__card { grid-column: 1 / -1; }
+  .kit__media { aspect-ratio: 4 / 3; }
+}
+@media (min-width: 600px) and (max-width: 1023px) {
+  /* планшет: медиа и подпись рядом — карточка не выше экрана */
+  .kit__card { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: var(--grid-gutter); align-items: end; }
+  .kit__body { padding-top: 0; }
+}

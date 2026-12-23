@@ -1,0 +1,438 @@
+/* ============ 09 «Цена сохранённых снов» (эксперимент) ============
+   Немонетарная цена: в обмен на возможность записывать сны человек отказывается от способности запоминать
+   их самостоятельно. Композиция в системе шапок 06–08: левая выключка, поля страницы, 12 колонок.
+     Сверху: заголовок H1 (колонки 1–7) и вводный текст Body (9–12), выровнены по верхнему краю, как в 08.
+     В центре: место под кейс (.buy__gap). Сам кейс — медиаслой на всю ширину окна под текстом (.buy__media),
+       высотой со свёрнутую секцию; затемнения сверху и снизу держат контраст заголовка и нижних колонок.
+       Сейчас это временный кадр, позже — крупный видеорендер на весь слой.
+     Снизу: три колонки по 4 — «Вы получаете», «Вы отдаёте» (одна иерархия: линия, метка Label, Title, Body)
+       и колонка действия: «Оформить заказ» и раскрытие «Подробнее об условиях» по образцу FAQ.
+   На десктопе свёрнутая секция — ровно экран (не ниже 640 px): высоту места под кейс считает js/buy.js.
+   Раскрытые условия удлиняют секцию вниз, ничего не перекрывая; кейс и текст выше не сдвигаются.
+   Переход 08 → 09 — js/scroll-transition.js (data-sheet-over, css/base.css). Появление — js/seq-reveal.js:
+   кейс и шапка, пока секция поднимается; затем блоки обмена (оба сразу) → кнопка → «Подробнее». Без закрепления.
+   Значения рабочие, в DESIGN.md не записаны. */
+
+.buy {
+  --stage-h: max(100svh, 640px);                       /* как у первого экрана: не меньше окна */
+  --gap-min: 200px;                                    /* меньше места под кейс не бывает: секция становится длиннее окна */
+  --rule: var(--color-border-default);                 /* линия знака «+» (как в FAQ) */
+  position: relative;
+  background: var(--c-night);
+  color: var(--color-text-primary);
+  overflow: clip;
+  scroll-margin-top: calc(-1 * var(--size-header));  /* по якорю — верх секции к верху окна: отступ под хедер внутри */
+}
+
+/* ---------- Медиаслой: на всю секцию, как .hero__media; кейс — по центру места под кейс ---------- */
+.buy__media {
+  position: absolute; inset: 0; z-index: 0;
+  pointer-events: none;
+}
+.buy__media-in { position: absolute; inset: 0; }
+/* Кадр 16:9 — финальный рендер p09_v05: световая дуга занимает по ширине 0,145…0,855 кадра, по высоте от 0,065
+   (верхняя точка) до 0,68; кейс с отражением — до 0,8. --w — ширина кадра, --cy — его центр от верха секции:
+   js/buy.js подбирает их так, чтобы дуга и кейс целиком стояли между шапкой и нижним рядом и внутри окна.
+   Маска — широкий эллипс с центром на 0,45 высоты: полностью непрозрачен до 72 % радиуса (там вся дуга и кейс),
+   дальше мягко гаснет к краям кадра — фон рендера переходит в фон секции без шва. Цветокоррекции и затемнения нет. */
+.buy__still, .buy__media video, .buy__media canvas {
+  position: absolute; left: 50%; top: var(--cy, 50%);
+  display: block;
+  width: var(--w, 110vw); aspect-ratio: 16 / 9; height: auto;
+  translate: -50% -50%;
+  -webkit-mask-image: radial-gradient(62% 64% at 50% 45%, #000 72%, transparent 100%);
+  mask-image: radial-gradient(62% 64% at 50% 45%, #000 72%, transparent 100%);
+}
+.buy__still img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* затемнения под текстом: сверху под шапкой, снизу под нижним рядом (как «Fade / foot» первого экрана).
+   Их границы (--fade-top, --fade-bot) js/buy.js ставит по шапке и нижнему ряду, чтобы они не ложились на дугу и кейс. */
+.buy__media::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(to bottom, var(--c-night) 0, rgb(5 7 12 / 0.7) calc(var(--size-header) + 40px), rgb(5 7 12 / 0) var(--fade-top, 300px)),
+    linear-gradient(to top, var(--c-night) 0, rgb(5 7 12 / 0.82) 160px, rgb(5 7 12 / 0) var(--fade-bot, max(278px, 30.9%)));
+}
+
+/* ---------- Текст: адаптивная высота по принципу первого экрана ----------
+   Секция не ниже окна (--stage-h). Шапка привязана к верху контентной области под хедером
+   (header + --pad-top + 32 px), нижний ряд — к низу окна (--pad-bottom, как кнопки первого экрана),
+   место под кейс между ними забирает остаток (1fr, не меньше --gap-min). Если не помещается — секция длиннее окна.
+   При раскрытии условий js/buy.js фиксирует место под кейс в пикселях (--gap-row): нижний ряд растёт только вниз,
+   секция удлиняется, кейс, шапка и кнопка не двигаются. */
+.buy__inner {
+  position: relative; z-index: 1;
+  min-height: var(--stage-h);
+  grid-template-rows: auto var(--gap-row, minmax(var(--gap-min), 1fr)) auto;
+  padding-top: calc(var(--size-header) + var(--pad-top) + 32px);
+  padding-bottom: max(var(--pad-bottom), env(safe-area-inset-bottom));
+}
+.buy__head, .buy__gap, .buy__bottom { grid-column: 1 / -1; }
+
+/* шапка: заголовок и под ним вводный текст, левая выключка по одной оси (колонки 1–8) */
+.buy__head { max-width: calc((100% + var(--grid-gutter)) * 8 / 12 - var(--grid-gutter)); }
+.buy__title { font: var(--type-h1); letter-spacing: var(--type-h1-ls); margin: 0; text-wrap: balance; }
+.buy__lead { font: var(--type-lead); letter-spacing: var(--type-lead-ls); max-width: 36ch; margin: clamp(16px, 1.667vw, 24px) 0 0; }
+
+.buy__gap { min-height: var(--gap-min); }
+
+/* нижний ряд: 3 колонки по 4 */
+.buy__bottom {
+  display: grid; grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+  column-gap: var(--grid-gutter); row-gap: 32px;
+  align-items: end;                                    /* низ кнопки — по низу блоков обмена, как кнопки первого экрана */
+}
+.buy__terms {
+  grid-column: 1 / span 8;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--grid-gutter); row-gap: 32px;
+  margin: 0;
+}
+/* линия над блоком — короткая, по ширине текста; у обоих блоков одной длины (--term-w) */
+.buy__term {
+  --term-w: min(100%, 22rem);
+  display: grid; align-content: start;
+  width: var(--term-w);
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border-default);
+}
+.buy__term-label {
+  font: var(--type-label); letter-spacing: var(--type-label-ls);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+.buy__term dd { margin: 0; }
+.buy__term-main { font: var(--type-title); letter-spacing: var(--type-title-ls); margin-top: 16px !important; }
+.buy__term-text {
+  font: var(--type-body); letter-spacing: var(--type-body-ls);
+  color: var(--color-text-secondary);
+  margin-top: 8px !important; max-width: 36ch;
+}
+
+/* ≥ 1680 px: «Вы отдаёте» начинается с 4-й колонки (на колонку левее), «Вы получаете» остаётся с 1-й.
+   Каждый блок — 3 колонки, блоки и линии одной длины: 22rem, но не шире 3 колонок без 32 px — между линиями
+   остаётся воздух. Порог по замерам: самая длинная строка блоков — 332 px («Записи можно пересматривать в любое
+   время.» и «Без записи вы не вспомните, что вам снилось.» — 332 и 324 px), заголовок «Способность запоминать сны» —
+   309 px. Уже 1680 px три колонки за вычетом 32 px меньше 332 px: пояснения переносились бы, а линии двух блоков
+   почти сходились бы (на 1440 зазор между ними был бы 8 px). Там прежняя раскладка по 4 колонки. */
+@media (min-width: 1680px) {
+  .buy__terms { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .buy__term { --term-w: min(22rem, 100% - 32px); }
+  .buy__term:nth-child(1) { grid-column: 1 / span 3; }
+  .buy__term:nth-child(2) { grid-column: 4 / span 3; }
+}
+.buy__term-text { text-wrap: pretty; }
+
+/* колонка действия: без линии, группа прижата к правому краю контентной области, как кнопки первого экрана;
+   раскрытые условия — на всю ширину колонки под группой */
+.buy__side { grid-column: 9 / span 4; display: grid; justify-items: end; align-content: start; }
+.buy__actions { display: flex; justify-content: flex-end; }
+.buy__cta { cursor: pointer; }   /* Button · Primary из UI-кита */
+
+/* ---------- Подробнее об условиях (по образцу FAQ) ---------- */
+.buy__more { position: relative; width: 100%; margin-bottom: 16px; display: grid; justify-items: end; }
+.buy__more-q { justify-self: end; }
+.buy__more-panel { justify-self: stretch; }
+.buy__more-q { margin: 0; font: inherit; }
+.buy__more-toggle {
+  display: inline-flex; align-items: center; gap: 12px;
+  min-height: 44px; padding: 6px 0;
+  color: var(--color-text-secondary);
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--t-hover) var(--ease-out);
+}
+.buy__more-text { font: var(--type-body); letter-spacing: var(--type-body-ls); }
+.buy__more-icon { width: 28px; height: 28px; flex: none; color: var(--color-text-primary); }
+.buy__more-icon::before, .buy__more-icon::after { width: 10px; margin-left: -5px; }
+.buy__more-toggle[aria-expanded="true"] { color: var(--color-text-primary); }
+.buy__more-toggle[aria-expanded="true"] .buy__more-icon::after { transform: rotate(90deg) scaleX(0); }
+.buy__more-toggle[aria-expanded="true"] .buy__more-icon { background: var(--c-paper); border-color: var(--c-paper); color: var(--c-night); }
+@media (hover: hover) {
+  .buy__more-toggle:hover { color: var(--color-text-primary); }
+  .buy__more-toggle:hover .buy__more-icon { border-color: rgb(242 238 230 / 0.55); }
+  .buy__more-toggle[aria-expanded="true"]:hover .buy__more-icon { border-color: var(--c-paper); }
+}
+.buy__more-toggle:active .buy__more-icon { transform: scale(0.9); transition-duration: var(--t-press); }
+.buy__more-toggle:focus-visible { outline: 2px solid var(--c-paper); outline-offset: 4px; border-radius: 4px; }
+
+.buy__more-panel { display: grid; grid-template-rows: 1fr; }          /* без JS — условия открыты */
+.buy__more-clip { min-height: 0; overflow: hidden; }
+.buy__more-list { margin: 0; padding: 4px 0 0; list-style: none; }
+.buy__more-list li {
+  font: var(--type-body); letter-spacing: var(--type-body-ls);
+  color: var(--color-text-secondary);
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border-default);
+}
+.buy.is-ready .buy__more-panel {
+  grid-template-rows: 0fr;
+  visibility: hidden;                                 /* закрытые условия скрыты от диктора и Tab */
+  transition: grid-template-rows 420ms var(--ease-out), visibility 0s linear 420ms;
+}
+.buy.is-ready .buy__more-list { opacity: 0; transform: translateY(-4px); transition: opacity 200ms var(--ease-out), transform 320ms var(--ease-out); }
+.buy.is-ready .buy__more-panel.is-open {
+  grid-template-rows: 1fr; visibility: visible;
+  transition: grid-template-rows 420ms var(--ease-out), visibility 0s linear 0s;
+}
+.buy.is-ready .buy__more-panel.is-open .buy__more-list { opacity: 1; transform: none; transition: opacity 320ms var(--ease-out) 80ms, transform 420ms var(--ease-out); }
+
+/* Поповер (десктоп, если над переключателем хватает места; режим выбирает js/buy.js — класс is-pop):
+   условия раскрываются вверх от «Подробнее об условиях», на ширину колонки, поверх кейса. Секция не растёт,
+   ничего не сдвигается. Тёмная подложка с размытием — материал тёмного хедера; тонкие разделители, скругление 8 px.
+   Появление: прозрачность и подъём на 8 px от переключателя (точка роста — правый нижний угол). */
+.buy.is-ready .buy__more.is-pop .buy__more-panel {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 3;
+  grid-template-rows: 1fr;
+  padding: 4px 20px;
+  border: 1px solid rgb(242 238 230 / 0.12);
+  border-radius: var(--radius-md, 8px);
+  background: rgb(5 7 12 / 0.86);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.6);
+  transform-origin: 100% 100%;
+  opacity: 0; translate: 0 8px; scale: 0.98;
+  transition: opacity 200ms var(--ease-out), translate 280ms var(--ease-out), scale 280ms var(--ease-out), visibility 0s linear 280ms;
+}
+.buy.is-ready .buy__more.is-pop .buy__more-panel.is-open {
+  opacity: 1; translate: 0 0; scale: 1;
+  transition: opacity 240ms var(--ease-out), translate 320ms var(--ease-out), scale 320ms var(--ease-out), visibility 0s linear 0s;
+}
+.buy.is-ready .buy__more.is-pop .buy__more-list,
+.buy.is-ready .buy__more.is-pop .buy__more-panel.is-open .buy__more-list { opacity: 1; transform: none; transition: none; padding: 0; }
+.buy__more.is-pop .buy__more-list li:first-child { border-top: 0; }
+@media (prefers-reduced-transparency: reduce) {
+  .buy.is-ready .buy__more.is-pop .buy__more-panel { background: var(--c-night); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ---------- Появление (js/seq-reveal.js), диапазоны по положению блока в окне ---------- */
+.buy__media  { --seq-from: 0.9;  --seq-to: 0.35; --seq-dur: 1; }
+.buy__head   { --seq-from: 1.0;  --seq-to: 0.72; --seq-dur: 0.7; }
+.buy__bottom { --seq-from: 0.98; --seq-to: 0.78; --seq-dur: 0.6; }
+/* кадр кейса не поднимается, а чуть вырастает и проявляется — по тем же времени и кривой */
+.is-seq .buy__media-in[data-seq] { translate: none; scale: 0.96; transition: opacity 360ms ease, scale 360ms ease; }
+.is-seq .buy__media-in[data-seq][data-seq-in] { scale: 1; transition: opacity 900ms cubic-bezier(0.33, 1, 0.68, 1) var(--seq-delay, 0ms), scale 1200ms var(--seq-ease) var(--seq-delay, 0ms); }
+
+/* ---------- Окно заказа: демонстрационный сценарий в три шага ----------
+   Светлое окно поверх затемнения: прежние фон, скругление 16 px, типографика, разделители и кнопки.
+   Шапка: «Назад» (со 2-го шага) · «Демонстрация · Шаг N из 3» · крестик; под ней тонкая шкала прогресса.
+   Шаги сменяются внутри .buyorder__body: старый гаснет, высота плавно подстраивается под новый,
+   новый проявляется со сдвигом 12 px по направлению перехода (js/buy.js). */
+.buyorder {
+  width: min(520px, calc(100vw - 2 * var(--grid-margin)));
+  max-width: none; max-height: calc(100dvh - 32px);
+  margin: auto; padding: 0 clamp(20px, 2.222vw, 32px) clamp(20px, 2.222vw, 32px);
+  border: 0; border-radius: 16px;
+  background: var(--c-day); color: var(--color-text-primary);
+  box-shadow: 0 30px 80px -20px rgb(5 7 12 / 0.6);
+  overflow: auto; overscroll-behavior: contain;
+  opacity: 0; transform: translateY(16px) scale(0.985);
+  transition: opacity 240ms var(--ease-out), transform 360ms var(--ease-out);
+}
+.buyorder[open].is-open { opacity: 1; transform: none; }
+.buyorder::backdrop { background: rgb(5 7 12 / 0.6); opacity: 0; transition: opacity 240ms var(--ease-out); }
+.buyorder[open].is-open::backdrop { opacity: 1; }
+html.is-buyorder-open { overflow: hidden; }
+
+.buyorder__head {
+  position: sticky; top: 0; z-index: 2;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px;
+  padding: 16px 0 12px;
+  margin-right: calc(clamp(20px, 2.222vw, 32px) * -1 + 16px);
+  background: var(--c-day);
+}
+.buyorder__back {
+  grid-column: 1; grid-row: 1; justify-self: start;
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 12px 0 0;
+  font: var(--type-label); letter-spacing: var(--type-label-ls); text-transform: uppercase;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.buyorder__back[hidden] { display: none; }
+.buyorder__back .icon { rotate: 180deg; transition: transform 320ms var(--ease-out); }
+@media (hover: hover) { .buyorder__back:hover .icon { transform: translateX(3px); } }   /* поворот 180°: сдвиг влево */
+.buyorder__back:active { opacity: 0.6; }
+.buyorder__back:focus-visible { outline: 1px solid var(--color-focus-ring); outline-offset: 2px; border-radius: 4px; }
+.buyorder__kicker {
+  grid-column: 1; grid-row: 1;
+  display: flex; gap: 10px; align-items: center; margin: 0;
+  font: var(--type-label); letter-spacing: var(--type-label-ls);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+.buyorder__back:not([hidden]) ~ .buyorder__kicker { grid-column: 2; }
+.buyorder__demo {
+  padding: 3px 8px; border-radius: 4px;
+  border: 1px solid var(--color-border-default);
+  color: var(--color-text-primary);
+}
+.buyorder__step { font-variant-numeric: tabular-nums; }
+.buyorder__close {
+  grid-column: 3; grid-row: 1;
+  display: grid; place-items: center; flex: none;
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid var(--color-border-default);
+  color: var(--color-text-primary); cursor: pointer;
+  transition: background-color var(--t-hover) var(--ease-out), transform 320ms var(--ease-out);
+}
+@media (hover: hover) { .buyorder__close:hover { background: #fff; } }
+.buyorder__close:active { transform: scale(0.94); transition-duration: var(--t-press); }
+.buyorder__close:focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }
+
+.buyorder__progress { height: 2px; background: var(--color-border-default); border-radius: 1px; overflow: hidden; }
+.buyorder__progress span {
+  display: block; height: 100%; width: 100%;
+  background: var(--color-text-primary);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--p, 0.3333));
+  transition: transform 420ms var(--ease-out);
+}
+
+.buyorder__body { position: relative; }
+.buyorder__body.is-sizing { overflow: hidden; transition: height 360ms var(--ease-out); }
+.buyorder__pane { padding-top: 8px; }
+.buyorder__pane.is-leaving { opacity: 0; transition: opacity 140ms var(--ease-out); }
+.buyorder__pane.is-entering { opacity: 0; transform: translateX(calc(var(--dir, 1) * 12px)); }
+.buyorder__pane.is-entered { opacity: 1; transform: none; transition: opacity 280ms var(--ease-out), transform 360ms var(--ease-out); }
+
+.buyorder__title {
+  font: var(--type-h3); letter-spacing: var(--type-h3-ls);
+  margin: 16px 0 24px;
+}
+.buyorder__title:focus { outline: none; }
+.buyorder__item {
+  display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 16px; align-items: start;
+  padding: 16px 0;
+  border-top: 1px solid var(--color-border-default);
+  border-bottom: 1px solid var(--color-border-default);
+}
+.buyorder__thumb { display: block; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: #c9cbcf; }
+.buyorder__thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.buyorder__desc { display: grid; gap: 6px; min-width: 0; }
+.buyorder__name { font: var(--type-lead); letter-spacing: var(--type-lead-ls); }
+.buyorder__kit { font: var(--type-small); letter-spacing: var(--type-small-ls); color: var(--color-text-secondary); }
+.buyorder__qty {
+  font: var(--type-label); letter-spacing: var(--type-label-ls);
+  margin-top: 2px;
+  text-transform: uppercase; color: var(--color-text-secondary);
+}
+.buyorder__actions { margin-top: 24px; }
+.buyorder__next-btn { width: 100%; cursor: pointer; }
+.buyorder .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.buyorder .btn:disabled:active { transform: none; }
+@media (hover: hover) {
+  .buyorder .btn:disabled:hover { background: var(--btn-bg); border-color: var(--btn-border); }
+  .buyorder .btn:disabled:hover :is(.btn__label, .btn__icon) { transform: none; }
+}
+
+/* шаг 2 */
+.buyorder__main { font: var(--type-lead); letter-spacing: var(--type-lead-ls); margin: 0 0 20px; }
+.buyorder__terms { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--color-border-default); }
+.buyorder__terms li {
+  font: var(--type-body); letter-spacing: var(--type-body-ls);
+  color: var(--color-text-secondary);
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border-default);
+}
+.buyorder__check {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 12px; align-items: start;
+  margin-top: 20px; padding: 4px 0;
+  font: var(--type-body); letter-spacing: var(--type-body-ls);
+  cursor: pointer;
+}
+.buyorder__check input { position: absolute; opacity: 0; width: 24px; height: 24px; margin: 0; cursor: pointer; }
+.buyorder__box {
+  grid-column: 1; grid-row: 1;
+  position: relative; width: 22px; height: 22px; margin-top: 0;
+  border: 1px solid rgb(5 7 12 / 0.4); border-radius: 4px;
+  background: #fff;
+  transition: background-color var(--t-hover) var(--ease-out), border-color var(--t-hover) var(--ease-out);
+}
+.buyorder__box::after {
+  content: ""; position: absolute; left: 7px; top: 3px; width: 6px; height: 11px;
+  border: solid var(--c-day); border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0); transition: transform 200ms var(--ease-out);
+}
+.buyorder__check input:checked + .buyorder__box { background: var(--c-night); border-color: var(--c-night); }
+.buyorder__check input:checked + .buyorder__box::after { transform: rotate(45deg) scale(1); }
+.buyorder__check input:focus-visible + .buyorder__box { outline: 1px solid var(--color-focus-ring); outline-offset: 2px; }
+.buyorder__check:active .buyorder__box { transform: scale(0.92); transition-duration: var(--t-press); }
+
+/* шаг 3 */
+.buyorder__note { font: var(--type-small); letter-spacing: var(--type-small-ls); color: var(--color-text-secondary); margin: -8px 0 20px; }
+.buyorder__form { display: grid; gap: 16px; }
+.buyorder__field { display: grid; gap: 6px; }
+.buyorder__field label { font: var(--type-label); letter-spacing: var(--type-label-ls); text-transform: uppercase; color: var(--color-text-secondary); }
+.buyorder__field input, .buyorder__field textarea {
+  width: 100%; min-height: 48px; padding: 12px 14px;
+  font: var(--type-body); letter-spacing: var(--type-body-ls); color: var(--color-text-primary);
+  background: #fff; border: 1px solid rgb(5 7 12 / 0.16); border-radius: 8px;
+  resize: vertical;
+  transition: border-color var(--t-hover) var(--ease-out), box-shadow var(--t-hover) var(--ease-out);
+}
+.buyorder__field textarea { min-height: 72px; }
+.buyorder__field input:focus, .buyorder__field textarea:focus { outline: none; border-color: var(--c-night); box-shadow: 0 0 0 1px var(--c-night); }
+.buyorder__field [aria-invalid="true"] { border-color: #b3261e; }
+.buyorder__err { margin: 0; font: var(--type-small); letter-spacing: var(--type-small-ls); color: #b3261e; }
+.buyorder__fill {
+  justify-self: start; min-height: 44px; padding: 0;
+  font: var(--type-small); letter-spacing: var(--type-small-ls);
+  color: var(--color-text-secondary);
+  text-decoration: underline; text-underline-offset: 3px;
+  cursor: pointer;
+}
+@media (hover: hover) { .buyorder__fill:hover { color: var(--color-text-primary); } }
+.buyorder__fill:focus-visible { outline: 1px solid var(--color-focus-ring); outline-offset: 2px; }
+.buyorder__form .buyorder__actions { margin-top: 8px; }
+
+/* финал */
+.buyorder__done-mark {
+  display: block; position: relative;
+  width: 44px; height: 44px; margin-top: 16px;
+  border-radius: 50%; background: var(--c-night);
+}
+.buyorder__done-mark::after {
+  content: ""; position: absolute; left: 16px; top: 11px; width: 9px; height: 17px;
+  border: solid var(--c-day); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.buyorder__pane--done .buyorder__title { margin-top: 20px; margin-bottom: 12px; }
+
+/* ---------- Адаптив ---------- */
+/* невысокие окна десктопа: меньше воздуха над шапкой */
+@media (min-width: 1024px) and (max-height: 760px) {
+  .buy__inner { padding-top: calc(var(--size-header) + var(--pad-top)); }
+}
+/* < 1024: колонки друг под другом, место под кейс — по ширине окна; группа действия — по левому краю */
+@media (max-width: 1023px) {
+  .buy { --gap-min: 58vw; }
+  .buy__head { max-width: none; }
+  .buy__terms { grid-column: 1 / -1; }
+  .buy__side { grid-column: 1 / -1; justify-items: start; }
+  .buy__actions { justify-content: flex-start; }
+  .buy__more { justify-items: start; }
+  .buy__more-q { justify-self: start; }
+}
+@media (min-width: 600px) and (max-width: 1023px) {
+  .buy__side { grid-column: 1 / span 4; }
+}
+@media (max-width: 599px) {
+  .buy__terms { grid-template-columns: minmax(0, 1fr); }
+  .buy__side, .buy__more { justify-items: stretch; }
+  .buy__actions, .buy__cta { width: 100%; }
+  .buyorder { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  .buyorder__item { grid-template-columns: 72px minmax(0, 1fr); }
+  .buyorder__demo { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .buyorder, .buyorder::backdrop, .buyorder__progress span, .buyorder__body.is-sizing,
+  .buyorder__pane.is-leaving, .buyorder__pane.is-entered, .buyorder__box, .buyorder__box::after { transition: none; }
+  .buyorder__pane.is-entering { transform: none; }
+  .buy.is-ready .buy__more-panel, .buy.is-ready .buy__more-panel.is-open,
+  .buy.is-ready .buy__more-list, .buy.is-ready .buy__more-panel.is-open .buy__more-list,
+  .buy__more-icon, .buy__more-icon::before, .buy__more-icon::after,
+  .buy.is-ready .buy__more.is-pop .buy__more-panel, .buy.is-ready .buy__more.is-pop .buy__more-panel.is-open { transition: none; }
+  .buy.is-ready .buy__more-list { transform: none; }
+  .buy.is-ready .buy__more.is-pop .buy__more-panel { translate: none; scale: none; }
+}

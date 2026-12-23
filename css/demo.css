@@ -1,0 +1,236 @@
+/* ============ Секция 02 «Демонстрация результата» ============
+   19.12.2026, второе тестирование: телефон с автопоказом мобильного приложения вместо статичного мокапа,
+   кнопки «Смотреть запись» и раскрытия чужой записи в секции больше нет.
+   Сохранено с первой переработки: заголовок и пояснение — один блок слева (колонки 1–5, по центру высоты),
+   телефон — справа (колонки 7–12), подпись «Запись этой ночи» у карточки новой записи.
+   Под телефоном — «Демонстрация приложения» и кнопка паузы. Тексты — роли UI-кита: H1 и Text/Lead. */
+
+:root {
+  --demo-gap: clamp(24px, 3.333vw, 48px);           /* 48 при 1440: отступ от хедера и от низа */
+  --demo-top: calc(var(--size-header) + var(--demo-gap));   /* под хедером */
+  --demo-bottom: var(--demo-gap);
+}
+html { scrollbar-gutter: stable; }                  /* блокировка прокрутки в плеере без сдвига страницы */
+html.is-player-open { overflow: hidden; background: var(--c-day); }   /* фон зарезервированной полосы прокрутки */
+html.is-player-open[data-header-force="dark"] { background: var(--c-night); }
+
+.demo {
+  position: relative;
+  z-index: 2;
+  background: var(--c-day);
+  color: var(--color-text-primary);
+  /* скругление верха и тень, пока поверхность поднимается поверх первого экрана (js/scroll-transition.js) */
+  border-radius: var(--sheet-radius, 0px) var(--sheet-radius, 0px) 0 0;
+  box-shadow: 0 -24px 64px rgb(0 0 0 / calc(0.35 * (1 - var(--cover, 1))));
+}
+
+/* ---------- Сцена ---------- */
+.demo__stage {
+  --stage-h: max(100vh, 620px);
+  --phone-h: min(calc(var(--stage-h) - var(--demo-top) - var(--demo-bottom)), 820px);
+  position: relative;
+  height: var(--stage-h);
+  padding-top: var(--demo-top);
+  padding-bottom: var(--demo-bottom);
+  /* текст и кнопка управления — одна группа по центру высоты, телефон — на всю высоту сцены */
+  grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr);
+}
+@supports (height: 100svh) {
+  .demo__stage { --stage-h: max(100svh, 620px); }
+}
+
+/* Текстовый блок: заголовок и пояснение одним сообщением. При раскрытии записи гаснет (--o-text) */
+.demo__copy {
+  grid-column: 1 / span 5;
+  grid-row: 2;
+  position: relative; z-index: 1;
+  opacity: var(--o-text, 1);
+  transform: translateY(calc((1 - var(--o-text, 1)) * -12px));
+}
+.demo__title {
+  font: var(--type-h1); letter-spacing: var(--type-h1-ls);
+  text-wrap: balance;
+  max-width: 9em;
+}
+.demo__lead {
+  font: var(--type-lead); letter-spacing: var(--type-lead-ls);
+  color: var(--color-text-secondary);
+  margin-top: var(--space-24);
+  max-width: 30em;
+  text-wrap: pretty;
+}
+
+/* ---------- Телефон с автопоказом приложения (css/app-phone.css, js/app-demo.js) ----------
+   Колонки 7–12, по центру; высота — от верхнего до нижнего отступа сцены минус строка подписи. */
+.demo__device {
+  grid-column: 7 / -1;
+  grid-row: 1 / -1;
+  align-self: center; justify-self: center;
+  position: relative;
+  display: flex; flex-direction: column; align-items: center;
+  gap: var(--space-16);
+  margin: 0;
+  opacity: var(--o-phone, 1);
+}
+.demo__device .phone {
+  height: var(--phone-h);
+  max-height: 760px;
+}
+
+/* Управление автопоказом (.media-btn, css/components.css) — слева под пояснением, по левому краю текста.
+   Проверены два места: под пояснением и под телефоном. Под телефоном кнопка прижималась к нижнему краю
+   экрана и отнимала у телефона высоту; под текстом она завершает текстовую группу, а телефон остаётся
+   крупным. На узких экранах — под телефоном (см. ниже): там текст и кнопку разделил бы весь телефон. */
+.demo__control { grid-column: 1 / span 5; grid-row: 3; align-self: start; justify-self: start; margin-top: var(--space-32); }
+
+/* ---------- Узкие и портретные экраны: заголовок, пояснение, телефон с подписью ----------
+   Телефон не сжимается под остаток экрана: его высота — 72 % окна (до 640 px), секция при этом
+   может быть выше одного экрана. Так интерфейс приложения остаётся читаемым. */
+@media (max-width: 1023px), (max-aspect-ratio: 1/1) {
+  :root { --demo-gap: clamp(20px, 3.6vw, 32px); }
+  .demo__stage {
+    display: flex; flex-direction: column;
+    height: auto; min-height: var(--stage-h);
+    gap: clamp(24px, 4vw, 40px);
+    padding-top: calc(var(--size-header) + 28px);
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+  .demo__title { max-width: none; }
+  .demo__lead { margin-top: var(--space-12); max-width: 36em; }
+  .demo__device { align-self: center; gap: var(--space-8); }
+  .demo__control { align-self: center; margin-top: calc(-1 * var(--space-8)); }   /* сразу под телефоном, по центру */
+  /* высота — 72 % окна, но не шире колонки: ширина телефона = высота / 2,0826 */
+  .demo__device .phone { height: min(72vh, 640px, calc((100vw - 2 * var(--pad-x)) * 2.0826)); max-height: none; }
+  @supports (height: 100svh) { .demo__device .phone { height: min(72svh, 640px, calc((100vw - 2 * var(--pad-x)) * 2.0826)); } }
+}
+@media (max-width: 599px) {
+  .demo__lead { font: var(--type-body); letter-spacing: var(--type-body-ls); }
+}
+
+/* ============ Плеер записи: K4 → K5 ============ */
+.player {
+  position: fixed; inset: 0;
+  z-index: 40;                                       /* под хедером: он остаётся сверху в тёмной теме */
+  overflow: hidden;
+  color: var(--c-paper);
+}
+.player[hidden] { display: none; }
+.player.is-leaving { pointer-events: none; }        /* на обратном пути страница уже доступна */
+.player__backdrop {
+  position: absolute; inset: 0;
+  background: var(--c-night);
+  opacity: var(--o-back, 0);
+}
+
+/* Один медиаобъект: размер «полного кадра», видимое окно — clip-path, положение и масштаб — transform */
+.player__media {
+  position: absolute; left: 0; top: 0;
+  width: var(--mw, 100vw); height: var(--mh, 100vh);
+  transform-origin: 0 0;
+  will-change: transform, clip-path;
+  backface-visibility: hidden;
+  background: #0d1220;
+}
+/* Запись без кадра (карточки секции 06 до появления видео): серый кадр с подписью нужного материала */
+.player__media.is-empty { background: #8e9298; }
+.player__media.is-empty picture, .player__media.is-empty img { visibility: hidden; }
+.player__media.is-empty::after {
+  content: attr(data-placeholder);
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  font: 500 14px/1.4 var(--f-mono);
+  letter-spacing: 0.04em; text-transform: uppercase;
+  color: rgb(5 7 12 / 0.55);
+  white-space: nowrap;
+}
+.player__media picture, .player__media img, .player__media video {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+}
+
+/* Управление K5: подпись, возврат, шкала, таймкоды — появляются в конце раскрытия */
+.player__ui {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding-top: 120px;
+  padding-bottom: max(var(--demo-gap), env(safe-area-inset-bottom));
+  row-gap: 14px;
+  align-items: center;
+  opacity: var(--o-ui, 0);
+  transform: translateY(calc((1 - var(--o-ui, 0)) * 12px));
+  /* плавное затемнение с мягким началом: у линейного на светлом кадре видна верхняя граница */
+  background: linear-gradient(to bottom,
+    rgb(5 7 12 / 0) 0%, rgb(5 7 12 / 0.03) 18%, rgb(5 7 12 / 0.12) 38%,
+    rgb(5 7 12 / 0.3) 62%, rgb(5 7 12 / 0.5) 84%, rgb(5 7 12 / 0.6) 100%);
+}
+.player__meta {
+  font: var(--type-label-regular); letter-spacing: var(--type-label-regular-ls);
+  grid-column: 1 / span 6;
+  text-transform: uppercase;
+  color: var(--c-paper-90);
+}
+.player__close {
+  font: var(--type-button); letter-spacing: var(--type-button-ls);
+  grid-column: 7 / span 6;
+  justify-self: end;
+  display: inline-flex; align-items: center; gap: 10px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--c-paper-40);
+  border-radius: var(--radius-btn);
+  text-transform: uppercase;
+  transition: background-color var(--t-hover) var(--ease-out), border-color var(--t-hover) var(--ease-out), transform 320ms var(--ease-out);
+}
+@media (hover: hover) { .player__close:hover { background: rgb(242 238 230 / 0.1); border-color: rgb(242 238 230 / 0.85); } }
+.player__close:active { transform: scale(0.97); transition-duration: var(--t-press); }
+.player__close:focus-visible { outline-offset: 3px; border-radius: var(--radius-btn); }
+
+.player__track {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 1px;
+  margin-top: 18px;
+  background: rgb(242 238 230 / 0.25);
+}
+.player__progress {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: 18.66%;                                     /* 04:32 из 24:18 */
+  background: var(--c-paper);
+}
+.player__progress::after {
+  content: ""; position: absolute; right: -0.5px; top: -7px;
+  width: 1px; height: 15px; background: var(--c-paper);
+}
+.player__time {
+  font: var(--type-meta); letter-spacing: var(--type-meta-ls);
+  grid-column: 1 / -1;
+  display: flex; justify-content: space-between;
+}
+.player__dur { opacity: 0.6; font-weight: 400; }
+
+/* Портрет: в кадре по центру светлое платье — затемнение под управлением плотнее */
+@media (max-aspect-ratio: 1/1) {
+  .player__ui {
+    padding-top: 160px;
+    background: linear-gradient(to bottom,
+      rgb(5 7 12 / 0) 0%, rgb(5 7 12 / 0.06) 15%, rgb(5 7 12 / 0.24) 34%,
+      rgb(5 7 12 / 0.52) 56%, rgb(5 7 12 / 0.74) 78%, rgb(5 7 12 / 0.82) 100%);
+  }
+}
+@media (max-width: 599px) {
+  .player__meta { grid-column: 1 / -1; }
+  .player__close { grid-column: 1 / -1; grid-row: 4; justify-self: stretch; justify-content: center; margin-top: 10px; }
+}
+
+/* ---------- Предпочтения ---------- */
+/* Уменьшение движения: плеер просто проявляется поверх страницы, без трансформации */
+.player.is-fade { transition: opacity 240ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  .demo__preview::after, .player__close { transition-duration: 1ms; }
+  .player__close:active { transform: none; opacity: 0.85; }
+}
+@media (prefers-contrast: more) {
+  .player__close { border-color: var(--c-paper); }
+}
+
+/* Появление текста, пока светлая поверхность поднимается поверх первого экрана (js/seq-reveal.js):
+   заголовок, затем пояснение с небольшим перекрытием; к моменту, когда лист встал, всё на месте. */
+.demo__copy { --seq-from: 0.78; --seq-to: 0.18; --seq-dur: 0.75; }

@@ -1,0 +1,31 @@
+# Системные файлы
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Резервные копии, черновики, временные файлы
+_backups/
+*.bak
+*.tmp
+*.orig
+drafts/
+tmp/
+temp/
+
+# Исходники и тестовые записи (не нужны опубликованному сайту)
+assets/video/source/
+assets/fonts/befonts-download-note.txt
+*.mov
+*.webm
+screencasts/
+test-results/
+
+# Секреты и локальные настройки
+.env
+.env.*
+*.pem
+*.key
+.vscode/
+.idea/
+node_modules/

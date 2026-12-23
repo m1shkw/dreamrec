@@ -1,0 +1,255 @@
+/* ============================================================
+   Телефон и мобильное приложение Dreamrec (переиспользуемый модуль)
+   Экраны — Figma, страница «приложение», секция «Application UI · Exploration 01» (472:140):
+   UI 01 · Библиотека, UI 02 · Плеер, UI 03 · Библиотека + меню действий.
+   Интерфейс свёрстан в размерах макета (390 × 844) и целиком масштабируется под экран телефона
+   (--app-scale ставит js/app-demo.js), поэтому пропорции, кегли и отступы совпадают с макетом.
+   Цвета, кегли и отступы внутри .app — значения макета приложения, а не токены лендинга:
+   приложение — отдельная поверхность со своим масштабом.
+   Начертание Non Bureau Medium на сайт не подключено — вместо него Regular.
+   ============================================================ */
+
+/* ---------- Корпус ----------
+   Ширина задаётся снаружи; высота — из пропорции: экран 390 × 844 плюс рамка 3,5 % ширины с каждой стороны. */
+.phone {
+  position: relative;
+  aspect-ratio: 1 / 2.0826;
+  container-type: size;                  /* единицы cqw внутри — от ширины телефона */
+  user-select: none;
+}
+.phone__body {
+  position: absolute; inset: 0;
+  border-radius: 15.6cqw;               /* скругление корпуса ≈ 61 при ширине 390 */
+  background: #0b0c10;
+  padding: 3.5cqw;
+  box-shadow:
+    0 0 0 1.5px #c9ccd3,                /* боковая рамка */
+    0 0 0 2.5px rgb(5 7 12 / 0.18),
+    0 40px 80px -24px rgb(5 7 12 / 0.35),
+    0 18px 36px -18px rgb(5 7 12 / 0.25);
+  isolation: isolate;
+}
+.phone__screen {
+  position: relative;
+  width: 100%; height: 100%;
+  overflow: hidden;
+  border-radius: 12.4cqw;               /* скругление экрана */
+  background: #f3f4f5;
+  clip-path: inset(0 round 12.4cqw);   /* обрезка и для слоёв с transform */
+  transition: background-color 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Подложка экрана того же цвета, что и текущий экран приложения: на сглаженной кромке скругления
+   не проступает светлый фон под тёмным плеером. */
+.phone__screen:has(.app[data-state="player"]) { background: #05070c; }
+
+/* ---------- Приложение: 390 × 844 в единицах макета ---------- */
+.app {
+  --ink: #05070c;
+  --paper: #f3f4f5;
+  --on-ink: #e6ecf2;
+  --muted: rgb(5 7 12 / 0.62);
+  --rule: rgb(5 7 12 / 0.12);
+  --danger: #dc0c00;
+  --rec: #ff3b30;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: absolute; left: 0; top: 0;
+  width: 390px; height: 844px;
+  transform: scale(var(--app-scale, 1));
+  transform-origin: 0 0;
+  overflow: hidden;
+  /* Собственного фона нет: экраны (.app__view) закрашены сами, подложка — .phone__screen, её цвет
+     следует за текущим экраном. Светлый фон здесь проступал на сглаженной нижней кромке тёмного плеера. */
+  color: var(--ink);
+  font-family: "Non Bureau", system-ui, sans-serif;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  pointer-events: none;                  /* демонстрация: нажатия не принимает */
+  cursor: default;
+}
+.app * { box-sizing: border-box; }
+.app__ico { width: 24px; height: 24px; flex: none; display: block; fill: currentColor; color: inherit; }
+.app__ico--28 { width: 28px; height: 28px; }
+
+/* Моно-подписи макета: JetBrains Mono 12 / 140 % / 4 %, капс */
+.app__meta, .app__status-rec, .app__logo {
+  font: 400 12px/1.4 "JetBrains Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.app__meta { color: var(--muted); }
+.app__dur { font: 500 13px/1.4 "JetBrains Mono", ui-monospace, monospace; letter-spacing: 0.02em; }
+.app__dur--muted { color: var(--muted); }
+.app__dur--dim { opacity: 0.6; }
+
+/* ---------- Статус-бар (62) ----------
+   Векторы из Figma (компонент Apple «Status Bar - iPhone»). В макете библиотека нарисована с вариантом iPhone 17 Pro,
+   плеер — с iPhone 18 Pro; у одного телефона остров не меняется между экранами, поэтому взят вариант библиотеки.
+   На плеере цвет #F3F4F5, как в макете плеера. */
+.app__status {
+  position: absolute; z-index: 5; left: 0; top: 0; width: 390px; height: 62px;
+  color: #000;
+  transition: color 280ms var(--ease);
+}
+.app__statusbar { display: block; width: 390px; height: 62px; }
+.app[data-state="player"] .app__status { color: #f3f4f5; }
+
+/* ---------- Экраны ---------- */
+.app__view {
+  /* Экран заходит на 4 px ниже края приложения: обрезает .app, а не сглаженная кромка масштабированного слоя,
+     поэтому под нижним рядом пикселей не проступает соседний экран. Содержимое экранов кончается выше. */
+  position: absolute; left: 0; top: 62px; width: 390px; height: calc(782px + 4px);
+  transition: transform 420ms var(--ease), opacity 420ms var(--ease), visibility 0s;
+}
+.app__lib { background: var(--paper); overflow: hidden; }
+/* Прокрутка библиотеки в демонстрации: перед действием со второй записью список уезжает вверх под шапку,
+   как при обычной прокрутке пальцем (длинное краткое описание главной записи сдвигает строки вниз) */
+.app__lib .app__bar { position: relative; z-index: 1; background: var(--paper); }
+.app__lib > :not(.app__bar) { transition: transform 560ms var(--ease); }
+.app.is-scrolled .app__lib > :not(.app__bar) { transform: translateY(-150px); }
+.app__player { background: var(--ink); color: var(--on-ink); transform: translateX(100%); visibility: hidden; transition-delay: 0s, 0s, 420ms; }
+.app[data-state="player"] .app__player { visibility: visible; transition-delay: 0s; }
+/* Плеер въезжает справа, библиотека чуть уходит влево — переход «вперёд» в навигации iOS */
+.app[data-state="player"] .app__player { transform: none; }
+.app[data-state="player"] .app__lib {
+  transform: translateX(-28%); opacity: 0.6;
+  visibility: hidden; transition-delay: 0s, 0s, 420ms;   /* закрытый плеером экран после перехода не рисуется, как в стеке iOS */
+}
+.app__player::before {                   /* фон под статус-баром на экране плеера */
+  content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 62px; background: var(--ink);
+}
+
+/* Хедер 56 */
+.app__bar {
+  height: 56px; padding: 0 20px;
+  display: flex; align-items: center; justify-content: space-between;
+  box-shadow: inset 0 -1px 0 var(--rule);
+}
+.app__logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; font-size: 13px; letter-spacing: 0.06em; }
+.app__logo-dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.app__bar--dark { padding: 0 8px; box-shadow: none; }
+.app__back { display: inline-flex; align-items: center; gap: 14px; padding: 10px; font-size: 16px; line-height: 1.2; }
+.app__bar-icons { display: inline-flex; gap: 20px; padding: 10px; }
+
+/* Заголовок экрана */
+.app__h1 { margin: 0; padding: 24px 20px 16px; font-size: 40px; line-height: 1; font-weight: 400; letter-spacing: 0; }
+.app__h2 { font-size: 28px; line-height: 1.1; letter-spacing: -0.015em; }
+.app__h3 { font-size: 17px; line-height: 1.3; }
+
+/* Группа по дате */
+.app__group { margin: 0 20px; box-shadow: inset 0 1px 0 var(--rule); }
+.app__group-label { display: flex; justify-content: space-between; align-items: center; height: 41px; }
+.app__group-label--short { height: 29px; align-items: flex-end; }
+.app__status-rec { display: inline-flex; align-items: center; gap: 8px; }
+.app__status-rec::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--rec); }
+.app__preview { height: 263px; border-radius: 8px; overflow: hidden; background: #1b1e25; }
+.app__preview img, .app__video img, .app__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.app__titlerow { display: flex; justify-content: space-between; align-items: baseline; padding-top: 18px; height: 57px; }
+.app__desc { margin: 0; font-size: 15px; line-height: 1.45; letter-spacing: 0.02em; color: var(--muted); }
+.app__actions { display: flex; gap: 8px; padding: 20px 0 32px; }
+.app__btn {
+  flex: 1; height: 56px; padding: 0 16px 0 18px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--ink); color: var(--on-ink); font-size: 16px; line-height: 1.2;
+}
+.app__square { width: 56px; height: 56px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--rule); display: grid; place-items: center; }
+
+/* Строка записи */
+.app__row { display: flex; align-items: center; gap: 14px; height: 96px; transition: opacity 360ms var(--ease), height 420ms var(--ease) 120ms; overflow: hidden; }
+.app__thumb { width: 96px; height: 72px; border-radius: 6px; overflow: hidden; background: #1b1e25; flex: none; }
+.app__thumb--sm { width: 64px; height: 48px; border-radius: 4px; }
+.app__rowtext { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.app__more { width: 44px; height: 44px; display: grid; place-items: center; }
+/* удалённая запись: строка гаснет и схлопывается */
+.app.is-deleted [data-app-row-group] .app__row { opacity: 0; height: 0; }
+.app.is-deleted [data-app-row-group] .app__group-label { opacity: 0; transition: opacity 360ms var(--ease); }
+
+/* ---------- Плеер ---------- */
+.app__video { height: 488px; background: #1b1e25; overflow: hidden; }
+.app__info { display: flex; flex-direction: column; gap: 8px; padding: 20px 20px 0; height: 94px; }
+.app__meta--dark { color: rgb(230 238 242 / 0.6); }
+.app__timeline { padding: 0 20px; height: 44px; }
+.app__track { position: relative; display: block; height: 16px; }
+.app__track::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: rgb(230 238 242 / 0.18); }
+.app__progress { position: absolute; left: 0; top: 7px; height: 2px; width: var(--p, 18.6%); background: var(--on-ink); }
+.app__progress::after { content: ""; position: absolute; right: -1px; top: -7px; width: 2px; height: 16px; background: var(--on-ink); }
+.app__times { display: flex; justify-content: space-between; margin-top: 10px; font: 500 13px/1.4 "JetBrains Mono", ui-monospace, monospace; letter-spacing: 0.02em; }
+.app__controls { display: flex; justify-content: center; align-items: center; gap: 36px; padding-top: 18px; }
+.app__pause { width: 64px; height: 64px; border-radius: 8px; background: var(--on-ink); color: var(--ink); display: grid; place-items: center; }
+
+/* ---------- Меню действий (лист снизу) ---------- */
+.app__scrim {
+  position: absolute; inset: 0; z-index: 6;
+  background: rgb(5 7 12 / 0.55);
+  opacity: 0; transition: opacity 320ms var(--ease);
+}
+.app__sheet {
+  position: absolute; z-index: 7; left: 0; bottom: 0; width: 390px;
+  padding-bottom: 34px;
+  border-radius: 12px 12px 0 0;
+  background: #fff;
+  transform: translateY(102%);
+  transition: transform 380ms var(--ease);
+}
+.app.is-sheet .app__scrim { opacity: 1; }
+.app.is-sheet .app__sheet { transform: none; }
+.app__handle { display: block; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--rule); }
+.app__sheet-head { display: flex; align-items: center; gap: 14px; height: 76px; padding: 0 8px 0 20px; box-shadow: inset 0 -1px 0 var(--rule); margin: 0; }
+.app__sheet-head .app__rowtext { gap: 4px; }
+.app__sheet-close { margin: 10px; }
+.app__sheet-view { padding-top: 0; }
+.app__sheet-view[data-sheet-view="confirm"] { display: none; }
+.app.is-confirm .app__sheet-view[data-sheet-view="actions"] { display: none; }
+.app.is-confirm .app__sheet-view[data-sheet-view="confirm"] { display: block; }
+/* Подробное описание сна (из «Читать описание»): тот же лист, тот же текст .app__note, строка «Закрыть» */
+.app__sheet-view[data-sheet-view="desc"] { display: none; }
+.app.is-desc .app__sheet-view[data-sheet-view="actions"] { display: none; }
+.app.is-desc .app__sheet-view[data-sheet-view="desc"] { display: block; }
+.app__item--rule { box-shadow: inset 0 1px 0 var(--rule); margin: 0 20px; padding: 0; }
+/* длинное описание помещается в лист; если текста больше — он прокручивается внутри листа, «Закрыть» всегда видна */
+.app__sheet-view[data-sheet-view="desc"] .app__ask { max-height: 520px; overflow-y: auto; overscroll-behavior: contain; }
+.app__item {
+  display: flex; align-items: center; gap: 16px;
+  height: 56px; padding: 0 20px;
+  font-size: 17px; line-height: 1.3; letter-spacing: 0.02em;
+  transition: background-color 160ms ease;
+}
+.app__item--danger { color: var(--danger); box-shadow: inset 0 1px 0 var(--rule); margin: 0 20px; padding: 0; }
+.app__item.is-hit { background: rgb(5 7 12 / 0.05); }
+.app__ask { margin: 0; padding: 16px 20px 12px; display: flex; flex-direction: column; gap: 6px; }
+.app__note { font-size: 15px; line-height: 1.45; letter-spacing: 0.02em; color: var(--muted); }
+
+/* ---------- Уведомление ---------- */
+.app__toast {
+  position: absolute; z-index: 8; left: 20px; right: 20px; bottom: 40px;
+  margin: 0; padding: 16px 18px;
+  border-radius: 8px;
+  background: var(--ink); color: var(--on-ink);
+  font-size: 16px; line-height: 1.2;
+  opacity: 0; transform: translateY(12px);
+  transition: opacity 260ms var(--ease), transform 260ms var(--ease);
+}
+.app__toast.is-on { opacity: 1; transform: none; }
+
+/* ---------- Индикатор касания ----------
+   Круг 44 появляется над элементом, при «нажатии» сжимается и темнеет, затем расходится и гаснет. */
+.app__tap {
+  position: absolute; z-index: 9; left: 0; top: 0;
+  width: 44px; height: 44px; margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background: rgb(128 132 140 / 0.38);
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85), 0 2px 10px rgb(5 7 12 / 0.25);
+  opacity: 0; transform: translate(var(--tx, 0), var(--ty, 0)) scale(1.25);
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+.app__tap.is-on { opacity: 1; transform: translate(var(--tx), var(--ty)) scale(1); }
+.app__tap.is-press { transform: translate(var(--tx), var(--ty)) scale(0.82); background: rgb(90 94 102 / 0.5); transition-duration: 120ms; }
+.app__tap.is-out { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(1.5); transition-duration: 320ms; }
+
+/* Сброс цикла: экран коротко гаснет и возвращается в исходное состояние */
+.app.is-resetting { opacity: 0; transition: opacity 280ms ease; }
+.app { transition: opacity 360ms ease; }
+.app.is-instant, .app.is-instant * { transition: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .app, .app * { transition: none !important; }
+}

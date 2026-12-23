@@ -1,0 +1,285 @@
+/* ============ Секция 03 «Как пользоваться» ============
+   Одна ночь в четырёх этапах: перед сном → засыпание → быстрый сон → утром.
+   Сцена закреплена на время прокрутки. Прогресс p (0…1) ведёт js/howto.js:
+     --n   — «ночь» 0…1: фон и текст переходят из дня в ночь и обратно;
+     шаги  — текущий раскрыт, остальные свёрнуты до номера и названия; линия над шагом заполняется внутри этапа;
+     кадры — следующий кадр открывается шторкой слева направо; на ночном кадре — состояние патча.
+   Нижней шкалы нет (по итогам тестирования 19.12.2026): порядок показывают номера и раскрытый шаг.
+   Значения рабочие, в DESIGN.md не записаны. */
+
+.howto {
+  --n: 0;
+  --stage-h: max(100vh, 620px);
+  --pin: 320vh;                                      /* длина прокрутки, на которой идут четыре этапа */
+  --gap: clamp(24px, 3.333vw, 48px);
+  position: relative;
+  height: calc(var(--stage-h) + var(--pin));
+  background: color-mix(in srgb, var(--c-night) calc(var(--n) * 100%), var(--c-day));
+  color: color-mix(in srgb, var(--c-paper) calc(var(--n) * 100%), var(--color-text-primary));
+}
+@supports (height: 100svh) {
+  .howto { --stage-h: max(100svh, 620px); --pin: 320svh; }
+}
+
+.howto__stage {
+  position: sticky; top: 0;
+  height: var(--stage-h);
+  padding-top: calc(var(--size-header) + var(--gap));   /* под хедером */
+  padding-bottom: var(--gap);
+  grid-template-rows: auto minmax(0, 1fr);
+  row-gap: var(--gap);
+}
+
+/* ---------- Заголовок ---------- */
+.howto__title {
+  font: var(--type-h2); letter-spacing: var(--type-h2-ls);
+  grid-column: 1 / span 5;
+  grid-row: 1;
+  text-wrap: balance;
+}
+
+/* ---------- Этапы ---------- */
+.howto__steps {
+  grid-column: 1 / span 4;
+  grid-row: 2;
+  align-self: end;
+  list-style: none; margin: 0; padding: 0;
+  display: grid;
+  row-gap: clamp(16px, 1.7vw, 24px);
+}
+.howto__step {
+  position: relative;
+  padding-top: 14px;
+  opacity: 0.38;
+  transition: opacity 420ms var(--ease-out);
+}
+.howto__step.is-active { opacity: 1; }
+.howto__meta {
+  display: flex; justify-content: space-between; gap: var(--space-16);
+  font: var(--type-label); letter-spacing: var(--type-label-ls); text-transform: uppercase;
+}
+.howto__name {
+  font: var(--type-title); letter-spacing: var(--type-title-ls);
+  margin-top: var(--space-12);
+}
+/* Пояснение раскрыто только у текущего шага: высота меняется через grid-template-rows (0fr → 1fr) */
+.howto__more {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 420ms var(--ease-out);
+}
+.howto__step.is-active .howto__more { grid-template-rows: 1fr; }
+.howto__more > .howto__text { min-height: 0; overflow: hidden; }
+.howto__text {
+  font: var(--type-body); letter-spacing: var(--type-body-ls);
+  max-width: 34em;
+  opacity: 0.72;
+}
+.howto__text::before { content: ""; display: block; height: var(--space-8); }   /* отступ внутри сворачиваемой части */
+/* Тонкая линия над этапом: дорожка и заполнение внутри этапа */
+.howto__bar {
+  position: absolute; left: 0; right: 0; top: 0;
+  height: 1px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.howto__bar > span {
+  position: absolute; inset: 0;
+  background: currentColor;
+  transform-origin: 0 50%;
+  transform: scaleX(var(--k, 0));
+}
+
+/* ---------- Медиа: один контейнер, три слоя ---------- */
+.howto__media {
+  grid-column: 6 / -1;
+  grid-row: 1 / 3;
+  position: relative;
+  min-height: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #c8cacd;                               /* тон рендера — без вспышки до загрузки */
+  isolation: isolate;
+}
+.howto__layer {
+  position: absolute; inset: 0;
+  margin: 0;
+  overflow: hidden;
+  will-change: clip-path;
+}
+.howto__layer > picture { display: block; width: 100%; height: 100%; }
+.howto__layer > img, .howto__layer > picture > img, .howto__layer > video {
+  display: block; width: 100%; height: 100%;
+  object-fit: cover;
+}
+
+/* Камера кадра: обёртка картинки в её собственных пропорциях. Размер, сдвиг и масштаб ставит js/howto.js
+   (transform от левого верхнего угла). Без скрипта — обычная обрезка cover на весь кадр. */
+.howto__cam {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.howto__cam > picture { display: block; width: 100%; height: 100%; }
+.howto__cam img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Вечер: фотография wear-patch на весь кадр (обрезка cover вокруг точки data-cover, js/howto.js), без масок и полей.
+   Фон слоя — тон тёмной стены фотографии: виден только до загрузки картинки. */
+.howto__layer--evening { background: #1b1c22; }
+
+.howto__layer--night { background: #1a1d24; }
+.howto__layer--night img {
+  object-position: 50% 40%;
+  /* Ночь этапов 02 и 03 — та же коррекция, что у сцены сна в hero (css/hero.css, .hero__video и .hero__grade):
+     saturate 0,55, brightness 0,56, contrast 1,06 и умножение на холодный голубоватый rgb(200 215 255).
+     Растёт вместе с --n, поэтому этапы 01 и 04 (--n = 0) остаются в своей коррекции.
+     Один фильтр для общего и крупного плана, без скачков при наезде. */
+  filter: saturate(calc(1 - 0.45 * var(--n))) brightness(calc(1 - 0.44 * var(--n))) contrast(calc(1 + 0.06 * var(--n)));
+}
+.howto__layer--night picture { position: relative; }
+.howto__layer--night picture::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: rgb(200 215 255);
+  mix-blend-mode: multiply;
+  opacity: var(--n);
+}
+
+
+/* Чтение сигналов на этапе 03. Огни бегут по кольцам патча и по очереди загораются
+   от внешнего кольца к центру: сигнал собирается внутрь. Ничего не расходится наружу и не вспыхивает.
+   Толщина линий не зависит от зума (vector-effect). Анимация идёт, только пока виден этап 03. */
+.howto__read {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  overflow: visible;
+  opacity: 0;
+  transition: opacity 600ms var(--ease-out);
+  pointer-events: none;
+}
+.howto__layer--night.is-reading .howto__read { opacity: 1; }
+.howto__read circle { fill: none; vector-effect: non-scaling-stroke; }
+.howto__track { stroke: var(--c-paper); stroke-opacity: 0.1; stroke-width: 1px; }
+.howto__arc {
+  stroke: var(--c-paper); stroke-width: 1.5px; stroke-linecap: round;
+  stroke-dasharray: 8 92;                         /* огонёк ~ той же длины, что до увеличения колец */
+  opacity: 0.3;
+  animation: howto-orbit 7s linear infinite, howto-gather 2.8s ease-in-out infinite;
+  animation-play-state: paused;
+}
+.howto__arc--2 { animation-duration: 5.2s, 2.8s; animation-direction: reverse, normal; animation-delay: 0s, 0.35s; }
+.howto__arc--3 { animation-duration: 4s, 2.8s; animation-delay: 0s, 0.7s; }
+.howto__read .howto__core {
+  fill: var(--c-paper);
+  opacity: 0.35;
+  animation: howto-gather 2.8s ease-in-out 1.05s infinite;
+  animation-play-state: paused;
+}
+.howto__layer--night.is-reading .howto__arc,
+.howto__layer--night.is-reading .howto__read .howto__core { animation-play-state: running; }
+@keyframes howto-orbit { to { stroke-dashoffset: -100; } }
+@keyframes howto-gather {
+  0%, 100% { opacity: 0.3; }
+  14%      { opacity: 0.95; }
+  40%      { opacity: 0.3; }
+}
+
+/* Состояние патча на ночном кадре: компонент .status из UI-кита на тёмной подложке.
+   data-state: wait — ожидание быстрого сна (серая точка), rec — запись (красная точка, токен REC).
+   Ширина плашки — по текущей надписи (скрипт ставит width), меняется плавно; вторая надпись срезается краем. */
+.howto__sensor {
+  position: absolute; left: var(--space-16); bottom: var(--space-16);
+  display: grid; justify-items: start;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  background: rgb(5 7 12 / 0.62);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  opacity: 0;
+  transition: opacity 320ms var(--ease-out), width 360ms var(--ease-out);
+}
+.howto__sensor-state { grid-area: 1 / 1; color: var(--c-paper); opacity: 0; transition: opacity 320ms var(--ease-out); }
+.howto__sensor-state[data-sensor="wait"]::before { background: color-mix(in srgb, var(--c-paper) 45%, transparent); }
+.howto__sensor[data-state="wait"], .howto__sensor[data-state="rec"] { opacity: 1; }
+.howto__sensor[data-state="wait"] [data-sensor="wait"],
+.howto__sensor[data-state="rec"] [data-sensor="rec"] { opacity: 1; }
+@media (prefers-reduced-transparency: reduce) {
+  .howto__sensor { background: rgb(5 7 12 / 0.92); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* Утро: телефон поднимается в кадр снизу */
+/* Фон — ровный светлый серо-голубой, в тон рамки iPhone: токен neutral/50 с примесью цвета рамки (#c9d4e6).
+   Заметно отличается от фона страницы (neutral/50), но не уходит в синеву. */
+.howto__layer--morning {
+  container-type: size;                              /* размер телефона считается от ширины и высоты кадра */
+  background: color-mix(in srgb, var(--color-neutral-50) 70%, #c9d4e6);
+}
+/* Телефон целиком в кадре: не больше 44 % ширины, 340 px и 78 % высоты кадра.
+   Стоит чуть выше центра, внизу остаётся место, где тень растворяется в фоне. */
+.howto__device {
+  --h: min(78cqh, 44cqw * 748 / 362.4, 340px * 748 / 362.4);
+  position: absolute; left: 50%; top: calc((100cqh - var(--h)) * 0.44);
+  height: var(--h);
+  aspect-ratio: 362.4 / 748;
+  transform: translate3d(-50%, var(--rise, 0px), 0);
+  will-change: transform;
+}
+.howto__device::before {                              /* тень по форме корпуса: мягкая, целиком в кадре */
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  border-radius: 16.405% / 7.948%;
+  box-shadow:
+    0 calc(var(--h) * 0.035) calc(var(--h) * 0.07) calc(var(--h) * -0.02) rgb(5 7 12 / 0.16),
+    0 2px 6px rgb(5 7 12 / 0.06);
+}
+.howto__phone { display: block; width: 100%; height: 100%; }
+
+/* Заглушка: те же место и пропорции, подпись — какой материал нужен */
+.howto__layer.is-placeholder {
+  background:
+    repeating-linear-gradient(135deg, rgb(5 7 12 / 0.05) 0 1px, transparent 1px 14px),
+    #d9dadc;
+}
+.howto__layer.is-placeholder > * { display: none; }
+.howto__layer.is-placeholder::after {
+  content: attr(data-placeholder);
+  position: absolute; left: 20px; right: 20px; bottom: 20px;
+  font: 500 12px/1.4 var(--f-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgb(5 7 12 / 0.6);
+}
+
+/* ---------- Узкие и портретные экраны: заголовок, один этап, кадр до низа экрана ---------- */
+@media (max-width: 1023px), (max-aspect-ratio: 1/1) {
+  .howto { --gap: clamp(16px, 3.6vw, 28px); --pin: 280vh; --stage-h: max(100vh, 540px); }
+  @supports (height: 100svh) { .howto { --pin: 280svh; --stage-h: max(100svh, 540px); } }
+  .howto__stage {
+    display: flex; flex-direction: column;
+    row-gap: 0; gap: var(--gap);
+    padding-top: calc(var(--size-header) + 24px);
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .howto__media { flex: 1 1 0; min-height: 140px; }
+  /* Этапы стоят в одной ячейке: виден текущий */
+  .howto__steps { display: grid; align-self: stretch; }
+  .howto__step { grid-area: 1 / 1; opacity: 0; }
+  .howto__step.is-active { opacity: 1; }
+  .howto__name { margin-top: 8px; }
+  /* Раскрыт только текущий шаг: ячейка по его высоте, кадр плавно занимает остальное (без пустоты под коротким шагом) */
+  .howto__text::before { height: 4px; }
+  .howto__sensor { left: var(--space-12); bottom: var(--space-12); }
+}
+
+/* ---------- Уменьшение движения: кадры сменяются прозрачностью по этапам, без шторки и масштаба ---------- */
+.howto.is-reduced .howto__layer { clip-path: none !important; transition: opacity 240ms ease; }
+.howto.is-reduced .howto__arc, .howto.is-reduced .howto__read .howto__core { animation: none; }
+.howto.is-reduced .howto__arc { opacity: 0.6; }
+.howto.is-reduced .howto__device { transform: translate3d(-50%, 0, 0); }
+@media (prefers-reduced-motion: reduce) {
+  .howto__step, .howto__more, .howto__sensor, .howto__sensor-state, .howto__read { transition-duration: 1ms; }
+  .howto__arc, .howto__read .howto__core { animation: none; }
+}
+
+/* 1024–1279: заголовок в колонках 1–5 переносится на три строки — ставим его над этапами и кадром */
+@media (min-width: 1024px) and (max-width: 1279px) and (min-aspect-ratio: 1/1) {
+  .howto__title { grid-column: 1 / -1; }
+  .howto__media { grid-row: 2 / 3; }
+}

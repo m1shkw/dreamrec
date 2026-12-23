@@ -1,0 +1,89 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--c-night);
+}
+
+body {
+  margin: 0;
+  background: var(--c-night);
+  color: var(--c-paper);
+  font-family: var(--f-display);
+  font-size: 16px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+h1, h2, h3, p, ul, figure { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+
+a, button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+:focus-visible {
+  outline: 1px solid var(--c-paper);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%);
+  white-space: nowrap; border: 0;
+}
+
+.skip-link {
+  position: fixed; z-index: 100;
+  left: var(--pad-x); top: 8px;
+  padding: 10px 14px;
+  background: var(--c-paper); color: var(--c-night);
+  font: 500 14px/1 var(--f-mono); text-transform: uppercase;
+  border-radius: var(--radius-btn);
+  transform: translateY(-150%);
+}
+.skip-link:focus-visible { transform: none; }
+
+/* Появление при входе в окно (js/seq-reveal.js): подъём на --seq-shift и прозрачность, по времени.
+   Движение 900 мс и прозрачность 700 мс с выразительным замедлением в конце; шаг между элементами — --seq-delay.
+   Обратный ход (уход в закреплённой сцене) короче: 360 мс, без задержки.
+   Свойство translate, а не transform, чтобы не спорить с собственными трансформациями элементов.
+   Класс .is-seq ставит скрипт: без него (и с уменьшением движения) всё видно сразу. */
+:root { --seq-shift: 48px; --seq-ease: cubic-bezier(0.16, 1, 0.3, 1); }
+@media (max-width: 767px) { :root { --seq-shift: 28px; } }
+.is-seq [data-seq] {
+  opacity: 0;
+  translate: 0 var(--seq-shift);
+  transition: opacity 460ms cubic-bezier(0.4, 0, 1, 1), translate 460ms cubic-bezier(0.4, 0, 1, 1);   /* уход: то же движение назад, чуть короче появления */
+}
+.is-seq [data-seq][data-seq-in] {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 700ms cubic-bezier(0.33, 1, 0.68, 1) var(--seq-delay, 0ms),
+              translate 900ms var(--seq-ease) var(--seq-delay, 0ms);
+}
+.is-seq [data-seq][data-seq-off] { pointer-events: none; }   /* невидимое не нажимается случайно */
+
+/* ---------- Переход «поверхность поверх секции» (js/scroll-transition.js, data-sheet-over) ----------
+   Та же механика и те же значения, что у перехода 01 → 02 (css/hero.css, css/demo.css): предыдущая секция
+   закреплена, её содержимое отступает вглубь (1 → 0,94) и темнеет (ночь до 0,55), новая поднимается снизу
+   со скруглённым верхом (28 → 0 px) и тенью. */
+main > .is-sheet-under { position: sticky; top: var(--under-top, 0px); }   /* сильнее position: relative секции */
+.is-sheet-under > * { transform: scale(calc(1 - 0.06 * var(--cover, 0))); }
+.is-sheet-under::after {
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: var(--c-night);
+  opacity: calc(0.55 * var(--cover, 0));
+}
+.is-sheet-under.is-covered { visibility: hidden; }   /* закрыта полностью — не рисуется */
+[data-sheet-over] {
+  position: relative; z-index: 2;
+  border-radius: var(--sheet-radius, 0px) var(--sheet-radius, 0px) 0 0;
+  box-shadow: 0 -24px 64px rgb(0 0 0 / calc(0.35 * (1 - var(--cover, 1))));
+}
