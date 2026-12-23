@@ -73,7 +73,7 @@
     app.dataset.state = 'library';
     app.classList.remove('is-sheet', 'is-confirm', 'is-deleted', 'is-desc', 'is-scrolled');
     head(el('more'));
-    if (countEl) countEl.textContent = '3 записи';
+    if (countEl) countEl.textContent = '3\u00a0записи';
         toast('');
     setPos(POS0);
     clipReset();
@@ -194,14 +194,14 @@
     [3200, function (next) { touch(el('back'), function () { play(false); app.dataset.state = 'library'; next(); }); }],
     [700,  function (next) { app.classList.add('is-scrolled'); next(); }],                  // список прокручивается ко второй записи
     [900,  function (next) { touch(el('more'), function () { openSheet(el('more')); next(); }); }],
-    [1300, function (next) { touch(el('download'), function () { app.classList.remove('is-sheet'); toast('Запись скачана на телефон'); next(); }); }],
+    [1300, function (next) { touch(el('download'), function () { app.classList.remove('is-sheet'); toast('Запись скачана на\u00a0телефон'); next(); }); }],
     [2000, function (next) { toast(''); next(); }],
     [500,  function (next) { touch(el('more'), function () { openSheet(el('more')); next(); }); }],
     [900,  function (next) { touch(el('delete'), function () { app.classList.add('is-confirm'); next(); }); }],
     [1300, function (next) { touch(el('confirm'), function () {
       app.classList.remove('is-sheet');
       app.classList.add('is-deleted');
-      if (countEl) countEl.textContent = '2 записи';
+      if (countEl) countEl.textContent = '2\u00a0записи';
       toast('Запись удалена');
       next();
     }); }],

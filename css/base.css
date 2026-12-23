@@ -19,6 +19,11 @@ body {
 }
 
 h1, h2, h3, p, ul, figure { margin: 0; }
+/* Типографика (вычитка 23.12.2026): заголовки — ровные строки, абзацы и пункты — без одиночного слова в последней
+   строке. Короткие предлоги, союзы и частицы, числа с единицами и датами связаны с соседним словом &nbsp; в разметке.
+   Правила секций с собственным text-wrap остаются в силе (у них та же специфичность и они подключены позже). */
+h1, h2, h3, h4 { text-wrap: balance; }
+p, li, dd, figcaption, blockquote { text-wrap: pretty; }
 ul { padding: 0; list-style: none; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }

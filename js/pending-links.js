@@ -146,7 +146,7 @@
       if (status) {
         status.textContent = '';
         setTimeout(function () {
-          status.textContent = 'Раздел «' + link.dataset.pending + '» появится на следующем этапе.';
+          status.textContent = 'Раздел «' + link.dataset.pending + '» появится на\u00a0следующем этапе.';
         }, 30);
       }
       return;
