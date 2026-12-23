@@ -55,6 +55,13 @@
 
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   var wide = window.matchMedia('(min-width: 1024px) and (min-aspect-ratio: 1/1)');
+  /* Мобильный режим (23.12.2026): узкие и портретные экраны. Сцена по-прежнему закреплена и прокрутка ведёт ролик
+     разборки, но без раскрытия из линии и закрытия к ней: ролик и продолжение кадра лежат в самой сцене
+     (класс .is-flat, position: absolute), сразу в финальном размере, и въезжают и уезжают вместе с ней.
+     Не считаются маска, стык с 04 (отрицательный отступ и замеры её кромки в каждом кадре), ожидание заголовка 06;
+     06 идёт обычным потоком после сцены. */
+  var flat = false;
+  function isFlat() { return !wide.matches && !reduce.matches; }
 
   var VW = 1920, VH = 1080;                         // кадр ролика
   var BBOX = [0.272, 0.070, 0.728, 0.930];          // габарит разобранного патча (состояние C), доли кадра
@@ -153,6 +160,7 @@
   var edgeEls = [], ENTRY_GAP = 24;
   function entryLayout() {
     section.style.marginTop = '';
+    if (isFlat()) { edgeEls = []; return; }
     var prev = section.previousElementSibling;
     edgeEls = prev ? Array.prototype.slice.call(prev.querySelectorAll('[data-handoff-edge]')) : [];
     if (reduce.matches || !edgeEls.length) return;
@@ -317,10 +325,26 @@
       badges.forEach(function (b) { b.el.style.opacity = '1'; });
       return;
     }
+    var fl = isFlat();
+    if (fl !== flat) {
+      flat = fl;
+      section.classList.toggle('is-flat', fl);
+      media.style.clipPath = ''; veil.style.clipPath = ''; media.style.visibility = ''; veil.style.visibility = '';
+      stage.style.pointerEvents = '';
+      lastClip = lastOT = lastOS = '';
+      layout(); drawVeil(true);
+    }
     // единственное чтение геометрии за кадр
     var r = section.getBoundingClientRect();
     var run = Math.max(1, r.height - stage.offsetHeight);
     var u = -r.top / run * U;                                   // < 0 — сцена ещё въезжает, > U — уже уезжает
+    if (flat) {                                                 // мобильный режим: только время ролика и пояснения
+      setText(1, 1);
+      target = timeAt(clamp(u, 0, U));
+      drawVeil(false);
+      kick();
+      return;
+    }
     var head = HEAD;
     var open = ease(clamp((u - REVEAL[0]) / (REVEAL[1] - REVEAL[0])));
     var shut = ease(clamp((u - CLOSE[0]) / (CLOSE[1] - CLOSE[0])));
@@ -364,7 +388,7 @@
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (es) {
       near = es[0].isIntersecting;
-      if (near) schedule(); else { setMask(0, 0, false); }
+      if (near) schedule(); else if (!flat) { setMask(0, 0, false); }
     }, { rootMargin: '50% 0px' }).observe(section);
   } else { near = true; }
   window.addEventListener('scroll', function () { if (near) schedule(); }, { passive: true });

@@ -227,3 +227,42 @@
 @media (prefers-reduced-motion: reduce) {
   .benefit, .benefit::before, .benefit__more, .media__layer { transition: none !important; }
 }
+
+/* ---------- Мобильный поток (23.12.2026, до 1023 px; js/media-morph.js: .morph--flow) ----------
+   Обычная вертикальная страница без закрепления и переключения пунктов: заголовок и вводная фраза,
+   затем три раза подряд кадр → пункт → описание. Кадр и список разложены по строкам сетки (display: contents),
+   каждый слой становится отдельным кадром 4:3 со своим скруглением. */
+@media (max-width: 1023px) {
+  .morph--flow .morph__layout { row-gap: 0; padding-bottom: 0; }
+  .morph--flow .comfort__title { grid-row: 1; }
+  .morph--flow .comfort__lead { grid-row: 2; margin-top: var(--space-16); margin-bottom: var(--space-32); }
+  .morph--flow .morph__slot,
+  .morph--flow .media,
+  .morph--flow .morph__text { display: contents; }
+  .morph--flow .media__layer {
+    position: relative; inset: auto;
+    grid-column: 1 / -1;
+    aspect-ratio: 4 / 3;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--render-bg);
+    opacity: 1;
+    transition: none;
+    will-change: auto;
+  }
+  .morph--flow .media__layer[data-morph-layer="0"] { grid-row: 3; }
+  .morph--flow .media__layer[data-morph-layer="1"] { grid-row: 5; }
+  .morph--flow .media__layer[data-morph-layer="2"] { grid-row: 7; }
+  .morph--flow .benefit {
+    grid-column: 1 / -1;
+    border-top: 0;
+    padding: var(--space-16) 0 var(--space-48);
+    color: var(--color-text-primary);
+    transition: none;
+  }
+  .morph--flow .benefit::before { display: none; }
+  .morph--flow .benefit[data-step="0"] { grid-row: 4; }
+  .morph--flow .benefit[data-step="1"] { grid-row: 6; }
+  .morph--flow .benefit[data-step="2"] { grid-row: 8; padding-bottom: 0; }
+  .morph--flow .benefit__more { grid-template-rows: 1fr; transition: none; }
+}

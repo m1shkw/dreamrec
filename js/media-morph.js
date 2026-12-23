@@ -41,6 +41,11 @@
 
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   var pinMQ = window.matchMedia('(min-width: 1024px) and (min-height: 620px)');
+  /* Мобильный поток (23.12.2026): до 1023 px секция — обычная вертикальная страница: кадр → пункт → описание,
+     три раза подряд (css/comfort.css, .morph--flow). Скрипт в этом режиме ничего не считает и не слушает
+     прокрутку: нет закрепления, трансформации, слоёв и переключения пунктов. */
+  var flowMQ = window.matchMedia('(max-width: 1023px)');
+  var flow = false;
 
   var A = parseFloat(media.getAttribute('data-aspect')) || 16 / 9;   // ширина / высота «полного кадра»
   var FOCUS = [0.5, 0.5];
@@ -208,8 +213,9 @@
     }
   }
 
-  function onScroll() { if (!ticking && !follow) { ticking = true; requestAnimationFrame(update); } }
+  function onScroll() { if (flow) return; if (!ticking && !follow) { ticking = true; requestAnimationFrame(update); } }
   function onResize() {
+    if (flow) return;
     ys = window.scrollY; lastT = 0;
     pinned = morphing && pinMQ.matches;
     root.classList.toggle('morph--pinned', pinned);
@@ -218,6 +224,20 @@
   }
 
   function setMode() {
+    flow = flowMQ.matches;
+    root.classList.toggle('morph--flow', flow);
+    if (flow) {                          // поток: снять всё, что ставил скрипт, и больше ничего не считать
+      morphing = false; pinned = false;
+      root.classList.remove('is-morphing', 'morph--pinned'); root.classList.add('is-still');
+      if (follow) { cancelAnimationFrame(follow); follow = 0; }
+      media.style.removeProperty('transform'); media.style.removeProperty('clip-path'); setLift(0);
+      ['--mw', '--mh', '--cap-x', '--cap-y', '--cap-w', '--cap-s'].forEach(function (v) { media.style.removeProperty(v); });
+      if (list) list.style.removeProperty('--t');
+      layers.forEach(function (l) { l.style.removeProperty('--o'); });
+      marked = -2;
+      steps.forEach(function (el) { el.classList.remove('is-current'); el.removeAttribute('aria-current'); });
+      return;
+    }
     morphing = !reduce.matches;
     root.classList.toggle('is-morphing', morphing);
     root.classList.toggle('is-still', !morphing);
@@ -244,17 +264,17 @@
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onResize);
   var onMQ = function () { setMode(); };
-  [reduce, pinMQ].forEach(function (mq) { if (mq.addEventListener) mq.addEventListener('change', onMQ); else if (mq.addListener) mq.addListener(onMQ); });
+  [reduce, pinMQ, flowMQ].forEach(function (mq) { if (mq.addEventListener) mq.addEventListener('change', onMQ); else if (mq.addListener) mq.addListener(onMQ); });
   setMode();
   // шрифты могут сдвинуть раскладку — пересчитать после загрузки
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(onResize);
-  window.addEventListener('load', onResize);
+  window.addEventListener('load', function () { if (!flow) onResize(); });
   // Высота списка меняется после загрузки (пункты схлопываются с анимацией) и при смене шага;
   // от неё зависит центрированная раскладка, поэтому окна кадра пересчитываются вслед за ней
   if (window.ResizeObserver && list) {
     var roPending = false;
     new ResizeObserver(function () {
-      if (roPending || !morphing) return;
+      if (roPending || !morphing || flow) return;
       roPending = true;
       requestAnimationFrame(function () { roPending = false; onResize(); });
     }).observe(list);

@@ -318,3 +318,13 @@
     @supports (height: 100svh) { .anatomy + section { --handoff: calc(max(100svh, 620px) + 50svh); } }
   }
 }
+
+/* ---------- Мобильный режим (23.12.2026, js/anatomy.js: .is-flat) ----------
+   Узкие и портретные экраны: без раскрытия из линии и закрытия. Ролик и продолжение кадра — в самой сцене,
+   сразу в финальном размере; сцена въезжает и уезжает обычной прокруткой. Стыков с 04 и 06 нет:
+   06 идёт после сцены обычным потоком, её элементы появляются по стандартному правилу js/seq-reveal.js. */
+.anatomy.is-flat .anatomy__media,
+.anatomy.is-flat .anatomy__veil { position: absolute; visibility: visible; }
+.anatomy.is-flat .anatomy__media { inset: 0; }
+.anatomy.is-flat .anatomy__veil { inset: -48px; }
+.anatomy.is-flat + section { margin-top: 0; --seq-from: 0.5; --seq-to: -0.5; }
