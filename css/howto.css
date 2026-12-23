@@ -266,6 +266,31 @@
   /* Раскрыт только текущий шаг: ячейка по его высоте, кадр плавно занимает остальное (без пустоты под коротким шагом) */
   .howto__text::before { height: 4px; }
   .howto__sensor { left: var(--space-12); bottom: var(--space-12); }
+
+  /* Мобильный порядок (23.12.2026): заголовок секции → номер и метка шага → кадр → название шага → описание.
+     Шаги разложены по строкам сетки сцены (display: contents), одинаковые части всех четырёх шагов стоят в одной ячейке.
+     Описания всех шагов раскрыты и невидимы, кроме текущего, поэтому высота строк текста равна самому длинному шагу
+     и не меняется при переключении: кадр сохраняет размер и место на всех четырёх шагах, текст не обрезается. */
+  .howto__stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(min(140px, 18vh), 1fr) auto auto;
+    gap: 0;
+  }
+  .howto__title { grid-column: 1 / -1; grid-row: 1; margin-bottom: var(--gap); }
+  .howto__steps, .howto__step { display: contents; }
+  .howto__step > * {
+    grid-column: 1 / -1;
+    opacity: 0;
+    transition: opacity 420ms var(--ease-out);
+  }
+  .howto__step.is-active > * { opacity: 1; }
+  .howto__bar { grid-row: 2; position: relative; align-self: start; }
+  .howto__meta { grid-row: 2; padding-top: 14px; margin-bottom: var(--space-12); }
+  .howto__media { grid-row: 3; grid-column: 1 / -1; min-height: min(140px, 18vh); }
+  .howto__name { grid-row: 4; margin-top: var(--space-16); }
+  .howto__more { grid-row: 5; grid-template-rows: 1fr; }
+  .howto__more > .howto__text { opacity: 0.72; }
 }
 
 /* ---------- Уменьшение движения: кадры сменяются прозрачностью по этапам, без шторки и масштаба ---------- */
@@ -274,7 +299,7 @@
 .howto.is-reduced .howto__arc { opacity: 0.6; }
 .howto.is-reduced .howto__device { transform: translate3d(-50%, 0, 0); }
 @media (prefers-reduced-motion: reduce) {
-  .howto__step, .howto__more, .howto__sensor, .howto__sensor-state, .howto__read { transition-duration: 1ms; }
+  .howto__step, .howto__step > *, .howto__more, .howto__sensor, .howto__sensor-state, .howto__read { transition-duration: 1ms; }
   .howto__arc, .howto__read .howto__core { animation: none; }
 }
 
