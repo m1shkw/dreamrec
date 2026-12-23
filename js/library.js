@@ -314,7 +314,7 @@
   // уже исчезла; появление элементов завершает сама навигация (dreamSeqComplete).
   section.dreamLanding = function () {
     // без закрепления: верх секции у верха окна (+1 px) — сцена 05 над ней уже полностью свернулась
-    if (!pinned) return window.scrollY + section.getBoundingClientRect().top + 1;
+    if (!pinned) return NaN;                              // без закрепления — общее правило js/pending-links.js (правка 05)
     return window.scrollY + section.getBoundingClientRect().top + holdIn;
   };
 

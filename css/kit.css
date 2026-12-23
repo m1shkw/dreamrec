@@ -116,3 +116,9 @@
   .kit__card { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: var(--grid-gutter); align-items: end; }
   .kit__body { padding-top: 0; }
 }
+
+/* ---------- Вертикальный ритм на мобильных (правка 05): сверху своего отступа нет, его даёт 06. Нижний отступ
+   прежний: дальше 09 поднимается поверх 08 (смена темы, магнитный переход) — исключение из общего ритма. ---------- */
+@media (max-width: 1023px), (max-aspect-ratio: 1/1) {
+  .kit { padding-top: 0; }
+}

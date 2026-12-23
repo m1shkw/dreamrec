@@ -351,3 +351,17 @@
 }
 .anatomy.is-flat .anatomy__name { margin-bottom: var(--space-8); }
 .anatomy.is-flat + section { margin-top: 0; --seq-from: 0.5; --seq-to: -0.5; }
+
+/* ---------- Вертикальный ритм на мобильных (правка 05, .is-flat) ----------
+   Как у секции 03: сцена закрепляется под хедером, над заголовком 24 px сцены, секция заходит на них под нижний
+   отступ 04. Под пояснениями в сцене остаётся свободное место (--tail: от низа пояснений до низа сцены, его мерит
+   js/anatomy.js, ставит и в корень как --anatomy-tail): если места меньше --section-gap, недостающее добавляет
+   верхний отступ 06 (css/library.css), если больше — секция 06 заходит на лишнее отрицательным margin-bottom.
+   Положительного margin нет: между секциями просвечивал бы тёмный фон страницы. */
+.anatomy.is-flat {
+  --stage-h: calc(max(100vh, 560px) - var(--size-header));
+  margin-top: -24px;
+  margin-bottom: min(0px, calc(var(--section-gap) - var(--tail, 24px)));
+}
+@supports (height: 100svh) { .anatomy.is-flat { --stage-h: calc(max(100svh, 560px) - var(--size-header)); } }
+.anatomy.is-flat .anatomy__stage { top: var(--size-header); padding-top: 24px; }

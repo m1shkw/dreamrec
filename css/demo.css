@@ -234,3 +234,8 @@ html.is-player-open[data-header-force="dark"] { background: var(--c-night); }
 /* Появление текста, пока светлая поверхность поднимается поверх первого экрана (js/seq-reveal.js):
    заголовок, затем пояснение с небольшим перекрытием; к моменту, когда лист встал, всё на месте. */
 .demo__copy { --seq-from: 0.78; --seq-to: 0.18; --seq-dur: 0.75; }
+
+/* ---------- Вертикальный ритм на мобильных (правка 05): после кнопки паузы — общий межсекционный отступ ---------- */
+@media (max-width: 1023px), (max-aspect-ratio: 1/1) {
+  .demo__stage { padding-bottom: max(var(--section-gap), env(safe-area-inset-bottom)); }
+}

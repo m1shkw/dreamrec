@@ -308,3 +308,19 @@
   .howto__title { grid-column: 1 / -1; }
   .howto__media { grid-row: 2 / 3; }
 }
+
+/* ---------- Вертикальный ритм на мобильных (правка 05) ----------
+   Сцена закрепляется под хедером (top: высота хедера), а не под ним с внутренним отступом: так в обычном потоке
+   над заголовком только 24 px сцены, и секция заходит на эти 24 px под нижний отступ 02 (margin-top), — между кнопкой
+   паузы 02 и заголовком 03 ровно --section-gap. Высота сцены меньше на высоту хедера, область содержимого та же,
+   длина закрепления (--pin) прежняя. После сцены: её нижнее поле 16 px + верхний отступ 04 (css/comfort.css)
+   = --section-gap (не margin: между секциями просвечивал бы тёмный фон страницы).
+   js/howto.js считает прогресс от положения закрепления (top сцены). */
+@media (max-width: 1023px), (max-aspect-ratio: 1/1) {
+  .howto:not(.is-reduced) {
+    --stage-h: calc(max(100vh, 540px) - var(--size-header));
+    margin-top: -24px;
+  }
+  @supports (height: 100svh) { .howto:not(.is-reduced) { --stage-h: calc(max(100svh, 540px) - var(--size-header)); } }
+  .howto:not(.is-reduced) .howto__stage { top: var(--size-header); padding-top: 24px; padding-bottom: 16px; }
+}

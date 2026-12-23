@@ -120,9 +120,12 @@
 
   function progress() {
     var r = section.getBoundingClientRect();
-    var stageH = section.firstElementChild.offsetHeight;
+    var stage = section.firstElementChild;
+    var stageH = stage.offsetHeight;
     var run = r.height - stageH;
-    return run > 0 ? clamp(-r.top / run) : 0;
+    // сцена закрепляется на top (0 на десктопе, высота хедера на мобильных — правка 05)
+    var off = parseFloat(getComputedStyle(stage).top) || 0;
+    return run > 0 ? clamp((off - r.top) / run) : 0;
   }
 
   function render() {

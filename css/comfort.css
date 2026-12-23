@@ -266,3 +266,11 @@
   .morph--flow .benefit[data-step="2"] { grid-row: 8; padding-bottom: 0; }
   .morph--flow .benefit__more { grid-template-rows: 1fr; transition: none; }
 }
+
+/* ---------- Вертикальный ритм на мобильных (правка 05): заголовок у верха секции, снизу — общий отступ ---------- */
+@media (max-width: 1023px) {
+  .comfort:has(.morph--flow) { padding-bottom: var(--section-gap); }
+  .morph--flow .morph__layout { padding-top: 0; }
+  /* после закреплённой сцены 03: у неё под текстом своё поле 16 px (css/howto.css) */
+  .howto:not(.is-reduced) + .comfort:has(.morph--flow) { padding-top: calc(var(--section-gap) - 16px); }
+}

@@ -62,6 +62,7 @@
      Не считаются маска, продолжение кадра на canvas, стык с 04 (отрицательный отступ и замеры её кромки в каждом
      кадре), ожидание заголовка 06 и высота подложки; 06 идёт обычным потоком после сцены. */
   var flat = false;
+  var PIN_TOP = 0;                                   // где сцена закрепляется: 0, на мобильных — под хедером (правка 05)
   function isFlat() { return !wide.matches && !reduce.matches; }
 
   var VW = 1920, VH = 1080;                         // кадр ролика
@@ -119,6 +120,8 @@
      Уменьшение движения: статичный кадр в рамке 16:9. */
   var G = null, HEAD = 68;
   function layout() {
+    PIN_TOP = parseFloat(getComputedStyle(stage).top) || 0;
+    if (!isFlat()) { section.style.removeProperty('--tail'); document.documentElement.style.removeProperty('--anatomy-tail'); }
     if (!isFlat()) ['left', 'top', 'width', 'height'].forEach(function (k) { media.style.removeProperty(k); });
     var S = stage.getBoundingClientRect(), W = S.width, H = S.height;
     var head = px('--size-header', 68);
@@ -147,6 +150,15 @@
       var F = area.getBoundingClientRect(), fw = F.width, fh = F.height;
       media.style.left = (F.left - S.left).toFixed(1) + 'px'; media.style.top = (F.top - S.top).toFixed(1) + 'px';
       media.style.width = fw.toFixed(1) + 'px'; media.style.height = fh.toFixed(1) + 'px';
+      // свободное место под пояснениями в сцене — для нижнего отступа секции (css/anatomy.css, правка 05)
+      // считается от низа последнего пояснения (слой 04): оно на экране, когда сцена уезжает
+      var lastCard = cards[cards.length - 1];
+      if (lastCard && lastCard.offsetParent) {           // без сдвига появления (translateY у неактивного пояснения)
+        var cardBottom = lastCard.offsetParent.getBoundingClientRect().top + lastCard.offsetTop + lastCard.offsetHeight;
+        var tail = Math.max(0, S.bottom - cardBottom).toFixed(1) + 'px';
+        section.style.setProperty('--tail', tail);
+        document.documentElement.style.setProperty('--anatomy-tail', tail);
+      }
       var cover = Math.max(fw / VW, fh / VH);
       var fit = Math.min(fw / ((BBOX[2] - BBOX[0] + 0.06) * VW), fh / ((BBOX[3] - BBOX[1] + 0.04) * VH));
       s = Math.max(cover, fit);
@@ -350,7 +362,7 @@
     // единственное чтение геометрии за кадр
     var r = section.getBoundingClientRect();
     var run = Math.max(1, r.height - stage.offsetHeight);
-    var u = -r.top / run * U;                                   // < 0 — сцена ещё въезжает, > U — уже уезжает
+    var u = (PIN_TOP - r.top) / run * U;                                   // < 0 — сцена ещё въезжает, > U — уже уезжает
     if (flat) {                                                 // мобильный режим: только время ролика и пояснения
       setText(1, 1);
       target = timeAt(clamp(u, 0, U));
@@ -421,6 +433,6 @@
     if (reduce.matches) return NaN;
     var r = section.getBoundingClientRect();
     var run = Math.max(1, r.height - stage.offsetHeight);
-    return window.scrollY + r.top + 1.2 / U * run;
+    return window.scrollY + r.top - PIN_TOP + 1.2 / U * run;
   };
 })();

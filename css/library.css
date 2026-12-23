@@ -283,3 +283,12 @@
   .library:not(.is-pinned) { --seq-off: 1; }
   .library:not(.is-pinned) .library__viewport { overflow-y: hidden; touch-action: pan-x pan-y; }
 }
+
+/* ---------- Вертикальный ритм на мобильных (правка 05) ----------
+   Заголовок у верха секции (место под хедером при переходе по якорю оставляет js/pending-links.js), под лентой —
+   общий отступ (за вычетом поля --edge под кольцо фокуса). */
+@media (max-width: 1023px), (max-aspect-ratio: 1/1) {
+  .library:not(.is-pinned) .library__stage { padding-top: 0; padding-bottom: calc(var(--section-gap) - var(--edge)); }
+  /* после сцены 05: недостающее до --section-gap под последним пояснением (--anatomy-tail, js/anatomy.js) */
+  .anatomy.is-flat + .library:not(.is-pinned) .library__stage { padding-top: max(0px, calc(var(--section-gap) - var(--anatomy-tail, 64px))); }
+}
