@@ -110,12 +110,16 @@
   width: max-content;
   will-change: transform;
 }
-.library.is-pinned .library__rail { transform: translate3d(calc(-1 * var(--x, 0px)), 0, 0); }
 
 /* Карусель v3 (23.12.2026), десктоп: окно ленты — нативная горизонтальная прокрутка (трекпад, инерция, привязка
-   к историям делает браузер). .library__track длиннее окна на --span (шаг ленты × 3), .library__sticky держит
-   ленту на месте, а её сдвиг (--x) и размеры карточек js/library.js считает из scrollLeft — один источник состояния.
-   Вертикальная прокрутка проходит к странице: у окна нет вертикальной прокрутки. */
+   к историям делает браузер). .library__track длиннее окна на --span (шаг ленты × 3), лента едет вместе
+   с прокруткой окна (её сдвиг равен scrollLeft, --x js/library.js продолжает считать для справки), а размеры
+   карточек js/library.js считает из scrollLeft — один источник состояния.
+   Вертикальная прокрутка проходит к странице: у окна нет вертикальной прокрутки.
+   23.12.2026, после публикации: раньше лента стояла на месте в .library__sticky (position: sticky; overflow-x: clip)
+   и сдвигалась transform'ом. В Chrome пользователя (Retina, окно ≈ 1232 px) при прокрутке окна вправо браузер
+   не дорисовывал содержимое sticky-блока правее «ширина окна − scrollLeft» — четвёртая карточка пропадала.
+   Сдвиг transform'ом и sticky давали ровно scrollLeft, поэтому оба убраны: геометрия та же, рисует браузер сам. */
 .library.is-pinned .library__viewport {
   overflow-x: auto; overflow-y: hidden;
   overscroll-behavior-x: contain;                      /* жест не уходит в «назад» браузера */
@@ -123,8 +127,7 @@
   scrollbar-width: none;
 }
 .library.is-pinned .library__viewport::-webkit-scrollbar { display: none; }
-.library.is-pinned .library__track { position: relative; width: calc(100cqw + var(--span, 0px)); }
-.library.is-pinned .library__sticky { position: sticky; left: 0; width: 100cqw; overflow-x: clip; }
+.library.is-pinned .library__track { position: relative; width: calc(100cqw + var(--span, 0px)); overflow-x: clip; }
 .library__snap { position: absolute; top: 0; width: 1px; height: 1px; scroll-snap-align: start; pointer-events: none; }
 
 /* Самостоятельная лента (узкие экраны, уменьшение движения): прокручивается сама */
