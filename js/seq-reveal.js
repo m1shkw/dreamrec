@@ -28,6 +28,8 @@
    Невидимый элемент — data-seq-off: в CSS у него pointer-events: none, невидимую кнопку нельзя нажать случайно.
    Из обхода с клавиатуры он не выпадает.
    prefers-reduced-motion: скрипт ничего не делает, элементы видны сразу.
+   --seq-off: 1 на контейнере (с 23.12.2026, например 06 на мобильных): контейнер выключен — без класса .is-seq,
+     элементы видны сразу, в кадре прокрутки он не обрабатывается. Значение перечитывается при изменении размера.
    Подключение к новой секции: атрибуты в разметке и переменные в CSS, код не меняется. */
 (function () {
   'use strict';
@@ -36,7 +38,7 @@
   var scopes = Array.prototype.slice.call(document.querySelectorAll('[data-seq-scope]')).map(function (el) {
     var ref = el.getAttribute('data-seq-ref');
     return { el: el, ref: (ref && el.closest(ref)) || el,
-             items: Array.prototype.slice.call(el.querySelectorAll('[data-seq]')), from: 0, to: -1, dur: 0.35, on: [] };
+             items: Array.prototype.slice.call(el.querySelectorAll('[data-seq]')), from: 0, to: -1, dur: 0.35, on: [], off: false };
   });
   if (!scopes.length) return;
 
@@ -51,6 +53,8 @@
       s.dur = Math.min(1, Math.max(0.05, num(cs, '--seq-dur', 0.35)));
       s.useRef = s.ref !== s.el && num(cs, '--seq-ref', 1) !== 0;
       s.scrub = num(cs, '--seq-scrub', 0) === 1;
+      var off = num(cs, '--seq-off', 0) === 1;
+      if (off !== s.off) { s.off = off; reset(s); }
     });
   }
 
@@ -73,6 +77,7 @@
     if (reduce.matches) return;
     var vh = window.innerHeight;
     scopes.forEach(function (s) {
+      if (s.off) return;
       var rect = (s.useRef ? s.ref : s.el).getBoundingClientRect(), top = rect.top / vh;
       var p = clamp((s.from - top) / (s.from - s.to || 1));
       // после якорного перехода (dreamSeqComplete) контейнер раскрыт полностью, пока остаётся в окне
@@ -104,15 +109,16 @@
     });
   }
 
-  function toggle() {
-    scopes.forEach(function (s) {
-      s.el.classList.toggle('is-seq', !reduce.matches);
-      s.on = []; s.last = undefined;
-      s.items.forEach(function (it) {
-        ['--seq', '--seq-delay'].forEach(function (v) { it.style.removeProperty(v); });
-        it.removeAttribute('data-seq-in'); it.removeAttribute('data-seq-off');
-      });
+  function reset(s) {
+    s.el.classList.toggle('is-seq', !reduce.matches && !s.off);
+    s.on = []; s.last = undefined; s.floor = 0; s.floorTop = undefined;
+    s.items.forEach(function (it) {
+      ['--seq', '--seq-delay'].forEach(function (v) { it.style.removeProperty(v); });
+      it.removeAttribute('data-seq-in'); it.removeAttribute('data-seq-off');
     });
+  }
+  function toggle() {
+    scopes.forEach(reset);
     measure(); schedule();
   }
 

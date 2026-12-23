@@ -79,7 +79,16 @@
     });
   }
 
+  // Мобильная лента (23.12.2026, правка 04): изменение только высоты окна (адресная строка браузера появляется
+  // и прячется) ничего не пересчитывает — лента не возвращается в начало и не перескакивает.
+  var lastW = -1;
+  function onResize() {
+    var w = window.innerWidth;
+    if (!pinned && !wide.matches && w === lastW) return;
+    layout();
+  }
   function layout() {
+    lastW = window.innerWidth;
     isWide = wide.matches;
     pinned = isWide && !reduce.matches;
     section.classList.toggle('is-pinned', pinned);
@@ -217,7 +226,9 @@
       var v = entries[entries.length - 1].isIntersecting;
       if (v === secVisible) return;
       secVisible = v;
-      if (!v) resetGate(); else frames();
+      // на мобильных состояние ленты от вертикальной прокрутки не зависит: второй кадр первой истории
+      // проявляется один раз и при уходе секции из окна не сбрасывается
+      if (!v) { if (pinned) resetGate(); } else frames();
     }).observe(section);
   } else { inView = recs.map(function () { return true; }); secVisible = true; gate = 1; gateState = 'done'; }
   if ('MutationObserver' in window) {
@@ -292,7 +303,7 @@
   var exRaf = 0;
   window.addEventListener('scroll', function () { if (pinned && !exRaf) exRaf = requestAnimationFrame(function () { exRaf = 0; exitWatch(); }); }, { passive: true });
   viewport.addEventListener('scroll', schedule, { passive: true });
-  window.addEventListener('resize', layout);
+  window.addEventListener('resize', onResize);
   if (wide.addEventListener) wide.addEventListener('change', layout);
   if (reduce.addEventListener) reduce.addEventListener('change', layout);
   window.addEventListener('load', layout);
