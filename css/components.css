@@ -246,7 +246,7 @@
 .wordmark__dot {
   flex: none;
   width: var(--size-dot); height: var(--size-dot); border-radius: 50%;
-  background: currentColor;
+  background: var(--color-status-recording);   /* с 23.12.2026 — красная точка записи, как у фавикона и REC */
 }
 
 /* ============================================================
