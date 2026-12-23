@@ -43,22 +43,22 @@
   <link rel="preload" href="assets/fonts/jetbrains-mono-cyrillic-500-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/img/hero-poster-start.jpg" as="image">
 
-  <link rel="stylesheet" href="css/fonts.css?v=20261223c">
-  <link rel="stylesheet" href="css/tokens.css?v=20261223c">
-  <link rel="stylesheet" href="css/base.css?v=20261223c">
-  <link rel="stylesheet" href="css/grid.css?v=20261223c">
-  <link rel="stylesheet" href="css/components.css?v=20261223c">
-  <link rel="stylesheet" href="css/hero.css?v=20261223c">
-  <link rel="stylesheet" href="css/comfort.css?v=20261223c">
-  <link rel="stylesheet" href="css/app-phone.css?v=20261223c">
-  <link rel="stylesheet" href="css/demo.css?v=20261223c">
-  <link rel="stylesheet" href="css/howto.css?v=20261223c">
-  <link rel="stylesheet" href="css/anatomy.css?v=20261223c">
-  <link rel="stylesheet" href="css/library.css?v=20261223c">
-  <link rel="stylesheet" href="css/kit.css?v=20261223c">
-  <link rel="stylesheet" href="css/buy.css?v=20261223c">
-  <link rel="stylesheet" href="css/faq.css?v=20261223c">
-  <link rel="stylesheet" href="css/footer.css?v=20261223c">
+  <link rel="stylesheet" href="css/fonts.css?v=20261223d">
+  <link rel="stylesheet" href="css/tokens.css?v=20261223d">
+  <link rel="stylesheet" href="css/base.css?v=20261223d">
+  <link rel="stylesheet" href="css/grid.css?v=20261223d">
+  <link rel="stylesheet" href="css/components.css?v=20261223d">
+  <link rel="stylesheet" href="css/hero.css?v=20261223d">
+  <link rel="stylesheet" href="css/comfort.css?v=20261223d">
+  <link rel="stylesheet" href="css/app-phone.css?v=20261223d">
+  <link rel="stylesheet" href="css/demo.css?v=20261223d">
+  <link rel="stylesheet" href="css/howto.css?v=20261223d">
+  <link rel="stylesheet" href="css/anatomy.css?v=20261223d">
+  <link rel="stylesheet" href="css/library.css?v=20261223d">
+  <link rel="stylesheet" href="css/kit.css?v=20261223d">
+  <link rel="stylesheet" href="css/buy.css?v=20261223d">
+  <link rel="stylesheet" href="css/faq.css?v=20261223d">
+  <link rel="stylesheet" href="css/footer.css?v=20261223d">
 </head>
 <body>
   <!-- Иконки интерфейса — один источник (мастера icon/* из UI-кита Figma). Использование:
@@ -273,11 +273,15 @@
                     <span class="app__back" data-tap="back"><svg class="app__ico"><use href="#i-back"/></svg>Библиотека</span>
                     <span class="app__bar-icons"><svg class="app__ico"><use href="#i-volume"/></svg><svg class="app__ico"><use href="#i-more"/></svg></span>
                   </div>
-                  <div class="app__video">
+                  <div class="app__video" data-app-video>
                     <picture>
                       <source type="image/webp" srcset="assets/img/dreams/story-02-2-800.webp 800w, assets/img/dreams/story-02-2-1400.webp 1400w" sizes="1300px">
                       <img src="assets/img/dreams/story-02-2-1400.jpg" width="1400" height="1006" alt="" decoding="async" loading="lazy">
                     </picture>
+                    <!-- Фрагмент сна (23.12.2026): media/dream-video.mp4, кадр 4:5 из центра как у обложки, 704 × 880, H.264, без звука.
+                         Источник ставит js/app-demo.js при первом запуске показа (при уменьшении движения не загружается);
+                         ролик лежит поверх обложки и проявляется, когда пошло воспроизведение. -->
+                    <video class="app__clip" data-app-clip data-src="assets/video/dream/greenhouse-fish-704.mp4" muted playsinline disableremoteplayback preload="none" width="704" height="880" aria-hidden="true"></video>
                   </div>
                   <div class="app__info">
                     <span class="app__meta app__meta--dark">28 ноября · сегодня</span>
@@ -1223,21 +1227,21 @@
 
   <p class="sr-only" role="status" aria-live="polite" data-pending-status></p>
 
-  <script src="js/patch-track.js?v=20261223c" defer></script>
-  <script src="js/hero-video.js?v=20261223c" defer></script>
-  <script src="js/pending-links.js?v=20261223c" defer></script>
-  <script src="js/scroll-transition.js?v=20261223c" defer></script>
-  <script src="js/media-morph.js?v=20261223c" defer></script>
-  <script src="js/header-theme.js?v=20261223c" defer></script>
-  <script src="js/site-menu.js?v=20261223c" defer></script>
-  <script src="js/dream-open.js?v=20261223c" defer></script>
-  <script src="js/app-demo.js?v=20261223c" defer></script>
-  <script src="js/howto.js?v=20261223c" defer></script>
-  <script src="js/anatomy.js?v=20261223c" defer></script>
-  <script src="js/library.js?v=20261223c" defer></script>
-  <script src="js/seq-reveal.js?v=20261223c" defer></script>
-  <script src="js/buy.js?v=20261223c" defer></script>
-  <script src="js/faq.js?v=20261223c" defer></script>
-  <script src="js/scroll-memory.js?v=20261223c" defer></script>
+  <script src="js/patch-track.js?v=20261223d" defer></script>
+  <script src="js/hero-video.js?v=20261223d" defer></script>
+  <script src="js/pending-links.js?v=20261223d" defer></script>
+  <script src="js/scroll-transition.js?v=20261223d" defer></script>
+  <script src="js/media-morph.js?v=20261223d" defer></script>
+  <script src="js/header-theme.js?v=20261223d" defer></script>
+  <script src="js/site-menu.js?v=20261223d" defer></script>
+  <script src="js/dream-open.js?v=20261223d" defer></script>
+  <script src="js/app-demo.js?v=20261223d" defer></script>
+  <script src="js/howto.js?v=20261223d" defer></script>
+  <script src="js/anatomy.js?v=20261223d" defer></script>
+  <script src="js/library.js?v=20261223d" defer></script>
+  <script src="js/seq-reveal.js?v=20261223d" defer></script>
+  <script src="js/buy.js?v=20261223d" defer></script>
+  <script src="js/faq.js?v=20261223d" defer></script>
+  <script src="js/scroll-memory.js?v=20261223d" defer></script>
 </body>
 </html>

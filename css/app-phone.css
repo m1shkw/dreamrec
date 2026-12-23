@@ -164,7 +164,16 @@
 .app.is-deleted [data-app-row-group] .app__group-label { opacity: 0; transition: opacity 360ms var(--ease); }
 
 /* ---------- Плеер ---------- */
-.app__video { height: 488px; background: #1b1e25; overflow: hidden; }
+.app__video { position: relative; height: 488px; background: #1b1e25; overflow: hidden; }
+/* Фрагмент сна поверх обложки (js/app-demo.js): то же кадрирование (cover по центру), проявляется за 240 мс,
+   когда воспроизведение действительно пошло, — без чёрного кадра и скачка; до этого видна обложка */
+.app__clip {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block;
+  opacity: 0; transition: opacity 240ms ease;
+  pointer-events: none;
+}
+.app__video.is-playing .app__clip { opacity: 1; }
 .app__info { display: flex; flex-direction: column; gap: 8px; padding: 20px 20px 0; height: 94px; }
 .app__meta--dark { color: rgb(230 238 242 / 0.6); }
 .app__timeline { padding: 0 20px; height: 44px; }

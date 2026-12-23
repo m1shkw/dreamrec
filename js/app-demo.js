@@ -76,6 +76,7 @@
     if (countEl) countEl.textContent = '3 записи';
         toast('');
     setPos(POS0);
+    clipReset();
     hideTap(true);
     Array.prototype.forEach.call(app.querySelectorAll('.is-hit'), function (n) { n.classList.remove('is-hit'); });
     if (instant) { void app.offsetWidth; app.classList.remove('is-instant'); }
@@ -129,11 +130,53 @@
     }, 360));
   }
 
+  /* ---------- Фрагмент сна в плеере (23.12.2026) ----------
+     Ролик (5 с) идёт синхронно с линией прогресса: запускается в том же кадре, что и плеер, и укладывается во время,
+     пока плеер открыт (CLIP_WINDOW = 3,2 с показа + 0,5 с касания «Библиотека»): скорость = длительность / окно,
+     от 1 до 1,5 (сейчас ≈ 1,36). Хореография показа не меняется. Обложка остаётся под роликом, ролик проявляется
+     по событию playing (если браузер не дал воспроизвести, например в режиме энергосбережения iOS, остаётся обложка).
+     Пауза показа — пауза ролика, продолжение — с того же места; сброс показа (уход секции из окна, конец цикла) —
+     ролик останавливается и возвращается к началу. Источник загружается при первом запуске показа. */
+  var clipBox = app.querySelector('[data-app-video]');
+  var clip = app.querySelector('[data-app-clip]');
+  var CLIP_WINDOW = 3.7;
+  function clipRate() {
+    if (!clip || !isFinite(clip.duration) || !clip.duration) return 1;
+    return Math.min(1.5, Math.max(1, clip.duration / CLIP_WINDOW));
+  }
+  function clipLoad() {
+    if (!clip || clip.getAttribute('src')) return;
+    clip.setAttribute('src', clip.getAttribute('data-src'));
+    clip.preload = 'auto';
+    clip.load();
+  }
+  if (clip) {
+    clip.addEventListener('loadedmetadata', function () { clip.defaultPlaybackRate = clip.playbackRate = clipRate(); });
+    clip.addEventListener('playing', function () { if (clipBox) clipBox.classList.add('is-playing'); });
+  }
+  function clipPlay(resume) {
+    if (!clip) return;
+    clipLoad();
+    if (!resume) { try { clip.currentTime = 0; } catch (e) { /* ещё нет метаданных */ } }
+    clip.playbackRate = clipRate();
+    var p = clip.play();
+    if (p && p.catch) p.catch(function () {});
+  }
+  function clipPause() { if (clip) clip.pause(); }
+  function clipReset() {
+    if (!clip) return;
+    clip.pause();
+    if (clip.readyState > 0) { try { clip.currentTime = 0; } catch (e) {} }
+    if (clipBox) clipBox.classList.remove('is-playing');
+  }
+
   /* ---------- Воспроизведение в плеере ---------- */
   var playRaf = 0, playFrom = 0, playStart = 0;
   function play(on, resume) {
     cancelAnimationFrame(playRaf); playRaf = 0;
-    if (!on) return;
+    if (!on) { clipPause(); return; }
+    if (!resume) clipReset();
+    clipPlay(resume);
     playStart = performance.now();
     playFrom = resume ? curPos : POS0;
     (function step(now) {
@@ -188,6 +231,7 @@
   function start(fromTop) {
     if (running || reduceMQ.matches) return;
     running = true;
+    clipLoad();                                      // ролик плеера — заранее, до его очереди в сценарии
     if (playRaf === 0 && app.dataset.state === 'player') play(true, true);
     if (!inStep) schedule(left || SCRIPT[idx][0]);
   }
@@ -197,6 +241,7 @@
     left = timer ? Math.max(0, due - performance.now()) : 0;
     clearTimeout(timer); timer = 0;
     if (playRaf) { cancelAnimationFrame(playRaf); playRaf = 0; }   // позиция в плеере остаётся там, где остановилась
+    clipPause();
   }
   function update() {
     var go = visible && pageVisible && !userPaused && !reduceMQ.matches;
