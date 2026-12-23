@@ -319,12 +319,35 @@
   }
 }
 
-/* ---------- Мобильный режим (23.12.2026, js/anatomy.js: .is-flat) ----------
-   Узкие и портретные экраны: без раскрытия из линии и закрытия. Ролик и продолжение кадра — в самой сцене,
-   сразу в финальном размере; сцена въезжает и уезжает обычной прокруткой. Стыков с 04 и 06 нет:
-   06 идёт после сцены обычным потоком, её элементы появляются по стандартному правилу js/seq-reveal.js. */
-.anatomy.is-flat .anatomy__media,
-.anatomy.is-flat .anatomy__veil { position: absolute; visibility: visible; }
-.anatomy.is-flat .anatomy__media { inset: 0; }
-.anatomy.is-flat .anatomy__veil { inset: -48px; }
+/* ---------- Мобильный режим (23.12.2026, правка 03; js/anatomy.js: .is-flat) ----------
+   Узкие и портретные экраны: без раскрытия из линии, закрытия и полноэкранного фона. Сцена закреплена, прокрутка
+   ведёт разборку. Заголовок на светлом фоне страницы, под ним медиаблок по сетке (рамка .anatomy__area, скругление
+   8 px; скрипт ставит ролик в её границы), под медиаблоком пояснения без подложки. Высота рамки задана шириной
+   колонки и высотой окна, от текста она не зависит; все пояснения лежат в одной ячейке, поэтому слот не прыгает.
+   Стыков с 04 и 06 нет: 06 идёт после сцены обычным потоком, её элементы — по общему правилу js/seq-reveal.js. */
+.anatomy.is-flat .anatomy__veil { display: none; }
+.anatomy.is-flat .anatomy__title { order: 1; }
+/* рамка занимает место между заголовком и пояснениями, но не больше квадрата по ширине колонки и 44 % высоты окна;
+   на низких экранах сжимается, чтобы самое длинное пояснение помещалось целиком */
+.anatomy.is-flat .anatomy__area {
+  order: 2; flex: 1 1 auto;
+  width: 100%; margin-inline: 0;
+  height: auto; min-height: 120px;
+  max-height: min(calc(100vw - 2 * max(var(--grid-margin), env(safe-area-inset-left))), 44vh);
+}
+@supports (height: 100svh) {
+  .anatomy.is-flat .anatomy__area { max-height: min(calc(100vw - 2 * max(var(--grid-margin), env(safe-area-inset-left))), 44svh); }
+}
+.anatomy.is-flat .anatomy__media {
+  position: absolute; inset: auto;                    /* left/top/width/height — границы рамки, ставит скрипт */
+  visibility: visible;
+  border-radius: 8px;
+  background: rgb(160 165 172);                       /* до первого кадра — тон рендера */
+}
+.anatomy.is-flat .anatomy__slot { order: 3; max-width: 52ch; }
+.anatomy.is-flat .anatomy__layers {
+  margin: 0; padding: 0; height: auto; overflow: visible;
+  background: none; border-radius: 0; transition: none;
+}
+.anatomy.is-flat .anatomy__name { margin-bottom: var(--space-8); }
 .anatomy.is-flat + section { margin-top: 0; --seq-from: 0.5; --seq-to: -0.5; }

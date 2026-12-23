@@ -55,11 +55,12 @@
 
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   var wide = window.matchMedia('(min-width: 1024px) and (min-aspect-ratio: 1/1)');
-  /* Мобильный режим (23.12.2026): узкие и портретные экраны. Сцена по-прежнему закреплена и прокрутка ведёт ролик
-     разборки, но без раскрытия из линии и закрытия к ней: ролик и продолжение кадра лежат в самой сцене
-     (класс .is-flat, position: absolute), сразу в финальном размере, и въезжают и уезжают вместе с ней.
-     Не считаются маска, стык с 04 (отрицательный отступ и замеры её кромки в каждом кадре), ожидание заголовка 06;
-     06 идёт обычным потоком после сцены. */
+  /* Мобильный режим (23.12.2026, правка 03): узкие и портретные экраны. Сцена закреплена, прокрутка ведёт разборку
+     и пояснения слоёв так же, как на десктопе, но без раскрытия из линии и закрытия к ней. Заголовок на светлом фоне
+     страницы, ролик — в отдельном медиаблоке по сетке со скруглением 8 px (рамка .anatomy__area, её место и размер
+     от текста не зависят), пояснения под ним без подложки (класс .is-flat, css/anatomy.css).
+     Не считаются маска, продолжение кадра на canvas, стык с 04 (отрицательный отступ и замеры её кромки в каждом
+     кадре), ожидание заголовка 06 и высота подложки; 06 идёт обычным потоком после сцены. */
   var flat = false;
   function isFlat() { return !wide.matches && !reduce.matches; }
 
@@ -118,6 +119,7 @@
      Уменьшение движения: статичный кадр в рамке 16:9. */
   var G = null, HEAD = 68;
   function layout() {
+    if (!isFlat()) ['left', 'top', 'width', 'height'].forEach(function (k) { media.style.removeProperty(k); });
     var S = stage.getBoundingClientRect(), W = S.width, H = S.height;
     var head = px('--size-header', 68);
     HEAD = head;
@@ -139,6 +141,17 @@
       var copyW = clamp(bl0 + panMax - gl - 40, 220, col4);
       section.style.setProperty('--copy-w', Math.round(copyW) + 'px');
       pan = clamp(gl + copyW + 40 - bl0, 0, panMax);
+    } else if (isFlat()) {
+      // медиаблок: ролик заполняет рамку, разобранный патч целиком в кадре (если рамка не слишком узкая)
+      section.style.removeProperty('--copy-w');
+      var F = area.getBoundingClientRect(), fw = F.width, fh = F.height;
+      media.style.left = (F.left - S.left).toFixed(1) + 'px'; media.style.top = (F.top - S.top).toFixed(1) + 'px';
+      media.style.width = fw.toFixed(1) + 'px'; media.style.height = fh.toFixed(1) + 'px';
+      var cover = Math.max(fw / VW, fh / VH);
+      var fit = Math.min(fw / ((BBOX[2] - BBOX[0] + 0.06) * VW), fh / ((BBOX[3] - BBOX[1] + 0.04) * VH));
+      s = Math.max(cover, fit);
+      w = VW * s; h = VH * s;
+      x = (fw - w) / 2; y = (fh - h) / 2;
     } else {
       section.style.removeProperty('--copy-w');
       var B = area.getBoundingClientRect();
@@ -207,7 +220,7 @@
   try { vc = veil.getContext('2d'); } catch (e) { vc = null; }
   var VS = 8, veilKey = '';
   function drawVeil(force) {
-    if (!vc || !G || reduce.matches || video.readyState < 2) return;
+    if (!vc || !G || reduce.matches || flat || video.readyState < 2) return;
     // ролик закреплён на экране (position: fixed), поэтому его координаты — сразу координаты окна
     var key = Math.round(G.cx) + ':' + Math.round(G.cy) + ':' + video.currentTime.toFixed(3) + ':' + window.innerWidth + 'x' + window.innerHeight;
     if (!force && key === veilKey) return;
@@ -255,7 +268,7 @@
   var layersEl = section.querySelector('.anatomy__layers');
   function fitPlate() {
     if (!layersEl) return;
-    if (reduce.matches || layerNow < 0) { layersEl.style.removeProperty('--plate-h'); return; }
+    if (reduce.matches || flat || layerNow < 0) { layersEl.style.removeProperty('--plate-h'); return; }
     var cs = getComputedStyle(layersEl);
     var h = cards[layerNow].offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
     layersEl.style.setProperty('--plate-h', Math.ceil(h) + 'px');
@@ -332,7 +345,7 @@
       media.style.clipPath = ''; veil.style.clipPath = ''; media.style.visibility = ''; veil.style.visibility = '';
       stage.style.pointerEvents = '';
       lastClip = lastOT = lastOS = '';
-      layout(); drawVeil(true);
+      layout(); fitPlate(); if (!fl) drawVeil(true);
     }
     // единственное чтение геометрии за кадр
     var r = section.getBoundingClientRect();
@@ -341,7 +354,6 @@
     if (flat) {                                                 // мобильный режим: только время ролика и пояснения
       setText(1, 1);
       target = timeAt(clamp(u, 0, U));
-      drawVeil(false);
       kick();
       return;
     }
